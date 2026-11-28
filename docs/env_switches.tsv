@@ -494,8 +494,8 @@ DM_WATCH_STALL	diagnostic	`=<s>`: when the frame loop makes no progress for that
 DM_WEB_LOG	diagnostic	`1` logs each key an offline HTML page is given and where the focus is after it
 DM_WIDESCREEN	diagnostic	`1` enables the experimental build-gated BOTW 1.9.0 wider-than-16:9 camera and presentation, capped at 19.5:9; off by default, and disabled with a taller DM_SCREEN_ASPECT. On iOS the Picture shape choice controls it, overriding this switch when a choice is set.
 DM_WINDOW	switch	When set (to any value, `0` included) opens a Mac window with keyboard and controller input; unset runs headless with the guest on the current thread; the Mac launcher sets it
-DM_WINDOW_SIZE	diagnostic	`=<width>x<height>` sets the Mac window's initial content size in points, e.g. `1300x600` for 19.5:9; requires `DM_WINDOW`
 DM_WINDOWLESS_ROLE	switch	`0` keeps the existing task role for a windowless Mac run. By default the host requests the [default application task role](reference/audio.md#underruns-in-a-run-without-a-window) to enable interactive QoS
+DM_WINDOW_SIZE	diagnostic	`=<width>x<height>` sets the Mac window's initial content size in points, e.g. `1300x600` for 19.5:9; requires `DM_WINDOW`
 DM_WINDOW_TOP	diagnostic	`1` (Mac, with `DM_WINDOW`) orders the game window in front without activating it and keeps it above other apps' windows, so a covered window does not slow the run; `regress.py` sets it
 DM_XCODE_DERIVED_DATA	path	Xcode derived data folder for `build_ipa.sh` (default `$W/build/ios/xcode-dd`); the NSP script points it into the game's build folder
 DM_XCODE_PROJECT_DIR	path	Folder of the per-game Xcode project that `build_ipa.sh --prepare-xcode` makes (default `$W/xcode`); the NSP script sets it
