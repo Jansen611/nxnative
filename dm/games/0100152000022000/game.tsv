@@ -39,6 +39,12 @@ app_pool	0xCD500000
 # the NPDM declares 0 MB of system resource: IsVirtualAddressMemoryEnabled is false, as on Horizon
 sys_resource	0x0
 
+# ---- Widescreen (experimental) ----
+# The camera-aspect stub in patches.py changes the 3D projection; the host presents the original 16:9 canvas at the acknowledged aspect and
+# compensates UI quads centred at 16:9. That needs the game's final depth-free canvas recognised: rgb10a2, at least 640 wide (the value is
+# being verified for 4.0.1; without a match the UI is stretched with the scene).
+wide_canvas	rgb10a2 640
+
 # ---- Shader split ----
 # 29,650 shaders (12,529 vertex, 17,092 pixel, 28 compute, 1 geometry): BNSH in the courses' and objects' .bfsha / .bfres archives inside the .szs SARCs, the effects' .ptcl, the layouts,
 # agl's two BAHS sharcb and 37 in main; 18,747 variation pairs
