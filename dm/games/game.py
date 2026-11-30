@@ -148,7 +148,7 @@ def header_multi(progs):
         d = {m[1]: m[2] for m in (re.match(r'#define (DM_GAME_\w+) (.*)$', ln) for ln in header_one(g).splitlines()) if m}
         rows.append((n, g, d)); keys += [k for k in d if k not in keys]
     ARR = {'DM_GAME_MODULES': 0, 'DM_GAME_BUILD_MODULES': 2, 'DM_GAME_DISPLAY_VERSIONS': 2}   # brace lists, of strings (their entries in rows of 2 for the two), each padded with NULLs in the table
-    for k in ('DM_GAME_SHARED_FONT_TTF', 'DM_GAME_NVN_API_MAJOR', 'DM_GAME_NVN_API_MINOR'):
+    for k in ('DM_GAME_SHARED_FONT_TTF', 'DM_GAME_NVN_API_MAJOR', 'DM_GAME_NVN_API_MINOR', 'DM_GAME_WIDE_UI_BUILD'):
         if k in keys: sys.exit(f'{k}: a key behind this macro (shared_font, device_api) is tested by the preprocessor and cannot differ per program; not supported with programs')
     typ = lambda v: 'const char *' if v.startswith('"') else 'uint64_t ' if v.endswith('ull') else 'int '
     fld = lambda k: k[len('DM_GAME_'):].lower()
@@ -251,6 +251,69 @@ def header_one(g):
         except ValueError:
             valid_gradient = False
         if not valid_gradient: sys.exit(f'{g.id}: wide_gradient requires vertex key, fragment key, width, height, uniform offset and canvas width')
+    wide_ui = g.words('wide_ui', '')
+    if wide_ui:
+        try:
+            valid_ui = (len(wide_ui) == 8 and re.fullmatch(r'[0-9a-f]{32}', wide_ui[0])
+                        and any(build.get('main') == wide_ui[0] for build in g.builds().values())
+                        and all(0 < int(value, 0) <= 8192 for value in wide_ui[1:3])
+                        and all(re.fullmatch(r'[0-9a-f]{16}', key) for key in wide_ui[3:]))
+        except ValueError:
+            valid_ui = False
+        if not valid_ui: sys.exit(f'{g.id}: wide_ui requires a registered main build ID, width, height, four vertex keys and one fragment key')
+    wide_map = g.words('wide_map', '')
+    if wide_map:
+        try:
+            valid_map = (bool(wide_ui) and len(wide_map) == 4 and
+                         all(re.fullmatch(r'[0-9a-f]{16}', key) for key in wide_map[:2]) and
+                         all(0 < int(value, 0) <= 8192 for value in wide_map[2:]))
+        except ValueError:
+            valid_map = False
+        if not valid_map: sys.exit(f'{g.id}: wide_map requires wide_ui, vertex and fragment keys, and texture width and height')
+    wide_map_mask = g.words('wide_map_mask', '')
+    if wide_map_mask and (not wide_map or len(wide_map_mask) != 1 or not re.fullmatch(r'[0-9a-f]{16}', wide_map_mask[0])):
+        sys.exit(f'{g.id}: wide_map_mask requires wide_map and a fragment key')
+    wide_map_zoom = g.words('wide_map_zoom', '')
+    if wide_map_zoom:
+        try:
+            zoom_values = [int(value, 0) for value in wide_map_zoom]
+            valid_map_zoom = (bool(wide_map) and len(zoom_values) >= 5 and (len(zoom_values) - 1) % 4 == 0 and
+                              0 <= zoom_values[0] <= 0xffffffffffffffff and
+                              all(0 <= value <= 8192 for value in zoom_values[1:]) and
+                              all(zoom_values[index + 2] > 0 and zoom_values[index + 3] > 0 and
+                                  zoom_values[index] + zoom_values[index + 2] <= int(wide_map[2], 0) and
+                                  zoom_values[index + 1] + zoom_values[index + 3] <= int(wide_map[3], 0)
+                                  for index in range(1, len(zoom_values), 4)))
+        except (ValueError, IndexError):
+            valid_map_zoom = False
+        if not valid_map_zoom: sys.exit(f'{g.id}: wide_map_zoom requires wide_map, blend state and in-atlas marker rectangles')
+    wide_world_map = g.words('wide_world_map', '')
+    if wide_world_map:
+        try:
+            valid_world_map = bool(wide_map) and len(wide_world_map) >= 3 and all(0 < int(value, 0) <= 8192 for value in wide_world_map)
+        except ValueError:
+            valid_world_map = False
+        if not valid_world_map: sys.exit(f'{g.id}: wide_world_map requires wide_map, texture width, height and icon sizes')
+    wide_world_pulse = g.words('wide_world_pulse', '')
+    if wide_world_pulse:
+        try:
+            valid_world_pulse = (bool(wide_world_map) and len(wide_world_pulse) == 4 and
+                                 all(0 < int(value, 0) <= 8192 for value in wide_world_pulse[:3]) and
+                                 int(wide_world_pulse[2], 0) <= min(int(wide_world_pulse[0], 0), int(wide_world_pulse[1], 0)) and
+                                 0 <= int(wide_world_pulse[3], 0) <= 0xffffffffffffffff)
+        except ValueError:
+            valid_world_pulse = False
+        if not valid_world_pulse: sys.exit(f'{g.id}: wide_world_pulse requires wide_world_map, texture dimensions, UV extent and blend state')
+    wide_preview = g.words('wide_preview', '')
+    if wide_preview:
+        try:
+            valid_preview = (bool(wide_ui) and len(wide_preview) == 5 and
+                             all(re.fullmatch(r'[0-9a-f]{16}', key) for key in wide_preview[:2]) and
+                             all(0 < int(value, 0) <= 8192 for value in wide_preview[2:4]) and
+                             0 <= int(wide_preview[4], 0) <= 0xffffffffffffffff)
+        except ValueError:
+            valid_preview = False
+        if not valid_preview: sys.exit(f'{g.id}: wide_preview requires wide_ui, shader keys, texture dimensions and blend state')
     api = g.get('device_api', '55.15')   # the NVN API major.minor version nvnDeviceGetInteger reports (hle_nvn.c)
     if not re.fullmatch(r'\d+\.\d+', api): sys.exit(f'{g.id}: device_api must be major.minor: {api}')
     scov = g.words('shader_covers', '')   # additional registered builds verified to be covered by shader_versions' committed tables (Hades II v655360, FIFA 23 v196608)
@@ -307,6 +370,21 @@ def header_one(g):
          f'#define DM_GAME_UPSCALER_KEYS {q(",".join(ups))}', f'#define DM_GAME_UPSCALER_N {len(ups)}',
          f'#define DM_GAME_VCONV_RANGE {int(vcr == "on")}',
          *([f'#define DM_GAME_WIDE_CANVAS_FORMAT {q(canvas[0])}', f'#define DM_GAME_WIDE_CANVAS_MIN_WIDTH {int(canvas[1], 0)}'] if canvas else []),
+            *([f'#define DM_GAME_WIDE_UI_BUILD {q(wide_ui[0])}', f'#define DM_GAME_WIDE_UI_WIDTH {int(wide_ui[1], 0)}',
+                f'#define DM_GAME_WIDE_UI_HEIGHT {int(wide_ui[2], 0)}', f'#define DM_GAME_WIDE_UI_VERTICES {q(",".join(wide_ui[3:7]))}',
+                f'#define DM_GAME_WIDE_UI_OVERLAY_VERTEX {q(wide_ui[3])}', f'#define DM_GAME_WIDE_UI_OVERLAY_FRAGMENT {q(wide_ui[7])}'] if wide_ui else []),
+            *([f'#define DM_GAME_WIDE_MAP_VERTEX {q(wide_map[0])}', f'#define DM_GAME_WIDE_MAP_FRAGMENT {q(wide_map[1])}',
+                f'#define DM_GAME_WIDE_MAP_TEXTURE_WIDTH {int(wide_map[2], 0)}', f'#define DM_GAME_WIDE_MAP_TEXTURE_HEIGHT {int(wide_map[3], 0)}'] if wide_map else []),
+            *([f'#define DM_GAME_WIDE_MAP_MASK_FRAGMENT {q(wide_map_mask[0])}'] if wide_map_mask else []),
+            *([f'#define DM_GAME_WIDE_MAP_ZOOM_BLEND {int(wide_map_zoom[0], 0):#x}ULL',
+                f'#define DM_GAME_WIDE_MAP_ZOOM_UV {", ".join("{" + ", ".join(str(int(value, 0)) for value in wide_map_zoom[index:index + 4]) + "}" for index in range(1, len(wide_map_zoom), 4))}'] if wide_map_zoom else []),
+             *([f'#define DM_GAME_WIDE_WORLD_MAP_WIDTH {int(wide_world_map[0], 0)}', f'#define DM_GAME_WIDE_WORLD_MAP_HEIGHT {int(wide_world_map[1], 0)}',
+                 f'#define DM_GAME_WIDE_WORLD_MAP_SIZES {", ".join(str(int(value, 0)) for value in wide_world_map[2:])}'] if wide_world_map else []),
+             *([f'#define DM_GAME_WIDE_WORLD_PULSE_WIDTH {int(wide_world_pulse[0], 0)}', f'#define DM_GAME_WIDE_WORLD_PULSE_HEIGHT {int(wide_world_pulse[1], 0)}',
+                 f'#define DM_GAME_WIDE_WORLD_PULSE_EXTENT {int(wide_world_pulse[2], 0)}', f'#define DM_GAME_WIDE_WORLD_PULSE_BLEND {int(wide_world_pulse[3], 0):#x}ULL'] if wide_world_pulse else []),
+            *([f'#define DM_GAME_WIDE_PREVIEW_VERTEX {q(wide_preview[0])}', f'#define DM_GAME_WIDE_PREVIEW_FRAGMENT {q(wide_preview[1])}',
+                f'#define DM_GAME_WIDE_PREVIEW_WIDTH {int(wide_preview[2], 0)}', f'#define DM_GAME_WIDE_PREVIEW_HEIGHT {int(wide_preview[3], 0)}',
+                f'#define DM_GAME_WIDE_PREVIEW_BLEND {int(wide_preview[4], 0):#x}ULL'] if wide_preview else []),
             *([f'#define DM_GAME_WIDE_GRADIENT_VS {q(gradient[0])}', f'#define DM_GAME_WIDE_GRADIENT_FS {q(gradient[1])}',
                 f'#define DM_GAME_WIDE_GRADIENT_WIDTH {int(gradient[2], 0)}', f'#define DM_GAME_WIDE_GRADIENT_HEIGHT {int(gradient[3], 0)}',
                 f'#define DM_GAME_WIDE_GRADIENT_OFFSET {int(gradient[4], 0)}', f'#define DM_GAME_WIDE_GRADIENT_CANVAS {int(gradient[5], 0)}'] if gradient else []),

@@ -410,7 +410,7 @@ python3 scripts/build_ipa_from_nsp.py ~/Games/DonkeyKongBananza.nup --platform m
 
 # continue from an existing build folder after its NSPs or NUP are gone: extract/v*/ExeFS and RomFS.img are the game input, so no prod.keys or second copy is needed.
 # The repository profile is still used when one exists (a local provisional profile is reused only when the repository has none); omit --work-dir or name this same folder. extract/ is validated in place and never copied, replaced or deleted.
-python3 scripts/build_ipa_from_nsp.py /Volumes/Games/040074A01BF12000_build --platform mac
+python3 scripts/build_ipa_from_nsp.py "/path/to/040074A01BF12000_build" --platform mac
 
 # play the game in Japanese (a code or a name: ja, fr, de, es, zh-Hans, zh-Hant, ko, en-GB, ..., Japanese; English by default)
 python3 scripts/build_ipa_from_nsp.py ~/Games/MarioWonder -k ~/keys/prod.keys -l ja

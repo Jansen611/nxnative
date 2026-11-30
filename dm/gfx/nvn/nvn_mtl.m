@@ -40,6 +40,7 @@ __asm__(".linker_option \"-lz\"");   // system libz: reads compressed pso_manife
 #include "nvn_refl.h"
 #include "nvn_border.h"
 #include "nvn_primitive.h"
+#include "nvn_wide_ui.h"
 #include "nvn_link_drain.h"
 #include "nvn_link_latch.h"
 #include "nvn_present_history.h"
@@ -21744,6 +21745,247 @@ static int IsWideGradient(NvProg *program, const tex_t *texture) {
     return 0;
 #endif
 }
+#ifdef DM_GAME_WIDE_UI_BUILD
+static int DmWideUiSelected(NSUInteger width, NSUInteger height) {
+    extern uint8_t *dm_fps_state;
+    if (!dm_fps_state || !height || width * DM_GAME_WIDE_UI_HEIGHT <= height * DM_GAME_WIDE_UI_WIDTH) return 0;
+    int screenSizeEnabled = 0;
+    for (int i = 0; i < g_nmod; i++)
+        if (!strcmp(g_mod[i].name, "main") && g_mod[i].screen_size) screenSizeEnabled = 1;
+    if (!screenSizeEnabled || strcmp(dm_main_build(), DM_GAME_WIDE_UI_BUILD)) return 0;
+    uint64_t selected; memcpy(&selected, dm_fps_state + 0x200, sizeof selected);
+    return DmWideUiEnabled(DM_GAME_WIDE_UI_BUILD, dm_main_build(), screenSizeEnabled, selected, (uint32_t)width, (uint32_t)height,
+                           DM_GAME_WIDE_UI_WIDTH, DM_GAME_WIDE_UI_HEIGHT);
+}
+static double DmWideUiScale(NvProg *program, const p_draw_idx *draw, NSUInteger width, NSUInteger height) {
+    if (!program || !program->sh[0] || !height || width * DM_GAME_WIDE_UI_HEIGHT <= height * DM_GAME_WIDE_UI_WIDTH) return 1;
+    char shaderKey[17]; memcpy(shaderKey, program->sh[0]->key, 16); shaderKey[16] = 0;
+    if (!DmWideUiShader(DM_GAME_WIDE_UI_VERTICES, shaderKey) || !DmWideUiSelected(width, height)) return 1;
+    const p_bind_buf *uniform = &S.ubo[0][0];
+    void *buffer; uint64_t offset, gpu;
+    if (!uniform->addr || uniform->size < 144 || uniform->addr > UINT64_MAX - 144 ||
+        g_pend_over || nvn_sparse_alias(uniform->addr, uniform->addr + 144) || geo_cpu_hazard(uniform->addr, 144) ||
+        (g_nubd && ubd_hits(uniform->addr, uniform->addr + 144)) ||
+        !mtl_gpu_addr(uniform->addr, uniform->size, &buffer, &offset, &gpu)) return 1;
+    const void *contents = [(__bridge id<MTLBuffer>)buffer contents];
+    if (!contents) return 1;
+    float projection[36]; memcpy(projection, (const char *)contents + offset, sizeof projection);
+    if (!DmWideUiProjection(projection, DM_GAME_WIDE_UI_WIDTH, DM_GAME_WIDE_UI_HEIGHT)) return 1;
+    if (!strncmp(shaderKey, DM_GAME_WIDE_UI_OVERLAY_VERTEX, 16) && program->sh[1] &&
+        !strncmp(program->sh[1]->key, DM_GAME_WIDE_UI_OVERLAY_FRAGMENT, 16)) {
+        int smallTexture = 0, knownTexture = 0, textureId = (int)(S.tex[1][0] & 0xfffff);
+        os_unfair_lock_lock(&g_rmu);
+        if (textureId > 0 && textureId < g_ntreg && g_treg[textureId].ok) {
+            knownTexture = 1;
+            smallTexture = g_treg[textureId].t.d.width == 4 && g_treg[textureId].t.d.height == 4;
+        }
+        os_unfair_lock_unlock(&g_rmu);
+        if (!knownTexture) return 1;
+        if (smallTexture) {
+            if (!draw || draw->ind || draw->mdi_cnt || draw->prim != 4 || draw->instances != 1) return 1;
+            if (draw->count != 6) return ((double)DM_GAME_WIDE_UI_WIDTH / DM_GAME_WIDE_UI_HEIGHT) * height / width;
+            if (draw->itype != 1 || S.restart.on || S.nattr <= 2 ||
+                S.attr[0].fmt != 0xa || S.attr[0].stream != 0 || S.attr[0].offset != 40 ||
+                S.attr[2].fmt != 0x22 || S.attr[2].stream != 0 || S.attr[2].offset != 0 ||
+                S.stream[0].stride != 44 || S.stream[0].divisor || !draw->ibuf ||
+                draw->ibuf > UINT64_MAX - 12 || g_pend_over || nvn_sparse_alias(draw->ibuf, draw->ibuf + 12) ||
+                geo_cpu_hazard(draw->ibuf, 12) || (g_nubd && ubd_hits(draw->ibuf, draw->ibuf + 12)) ||
+                !nvn_host_readable(draw->ibuf, 12)) return 1;
+            uint16_t indices[6]; memcpy(indices, (const void *)(uintptr_t)draw->ibuf, sizeof indices);
+            DmWideUiVertex vertices[6];
+            for (int i = 0; i < 6; i++) {
+                int64_t index = (int64_t)indices[i] + draw->base_vertex;
+                if (index < 0 || (uint64_t)index * 44 + 44 > S.vbuf[0].size || !S.vbuf[0].address ||
+                    S.vbuf[0].address > UINT64_MAX - (uint64_t)index * 44 - 44) return 1;
+                uint64_t address = S.vbuf[0].address + (uint64_t)index * 44;
+                if (g_pend_over || nvn_sparse_alias(address, address + 44) || geo_cpu_hazard(address, 44) ||
+                    (g_nubd && ubd_hits(address, address + 44)) || !nvn_host_readable(address, 44)) return 1;
+                memcpy(&vertices[i], (const void *)(uintptr_t)address, 12);
+                memcpy(&vertices[i].objectIndex, (const void *)(uintptr_t)(address + 40), sizeof(float));
+            }
+            if (DmWideUiFullOverlay(projection, vertices, DM_GAME_WIDE_UI_WIDTH, DM_GAME_WIDE_UI_HEIGHT)) return 1;
+        }
+    }
+    return ((double)DM_GAME_WIDE_UI_WIDTH / DM_GAME_WIDE_UI_HEIGHT) * height / width;
+}
+#ifdef DM_GAME_WIDE_MAP_VERTEX
+static double DmWideMapOffset(NvProg *program, const p_draw_idx *draw, NSUInteger width, NSUInteger height) {
+#ifdef DM_GAME_WIDE_MAP_MASK_FRAGMENT
+    if (program && program->sh[0] && program->sh[1] &&
+        !strncmp(program->sh[0]->key, DM_GAME_WIDE_MAP_VERTEX, 16) &&
+        !strncmp(program->sh[1]->key, DM_GAME_WIDE_MAP_MASK_FRAGMENT, 16) && DmWideUiSelected(width, height)) {
+        if (!draw || draw->prim != 4 || draw->count != 6 || draw->instances != 1 || draw->itype != 1 ||
+            draw->ind || draw->mdi_cnt || draw->base_vertex || S.restart.on || !S.ds.st || S.ds.dt ||
+            S.ds.sf_f != 8 || S.ds.sf_b != 8 || S.ds.fail_f != 1 || S.ds.fail_b != 1 ||
+            S.ds.zfail_f != 3 || S.ds.zfail_b != 3 || S.ds.zpass_f != 3 || S.ds.zpass_b != 3 ||
+            S.st_ref[0] != 1 || S.st_ref[1] != 1 || S.st_vmask[0] != 1 || S.st_vmask[1] != 1 ||
+            S.st_wmask[0] != 1 || S.st_wmask[1] != 1 || (S.chmask.mask & 15) != 0 ||
+            (S.has_vp && (S.vp[0][0] != 0 || S.vp[0][1] != 0 || S.vp[0][2] != width || S.vp[0][3] != height)) ||
+            (R.has_sc && (R.sc.x != 0 || R.sc.y != 0 || R.sc.w != width || R.sc.h != height)) ||
+            S.nattr < 3 || S.attr[0].fmt != 0x22 || S.attr[0].stream != 0 || S.attr[0].offset != 0 ||
+            S.stream[0].stride != 24 || S.stream[0].divisor || S.vbuf[0].size != 96 || !S.vbuf[0].address ||
+            S.vbuf[0].address > UINT64_MAX - 96 || !draw->ibuf || draw->ibuf > UINT64_MAX - 12 || g_pend_over ||
+            nvn_sparse_alias(S.vbuf[0].address, S.vbuf[0].address + 96) || geo_cpu_hazard(S.vbuf[0].address, 96) ||
+            (g_nubd && ubd_hits(S.vbuf[0].address, S.vbuf[0].address + 96)) || !nvn_host_readable(S.vbuf[0].address, 96) ||
+            nvn_sparse_alias(draw->ibuf, draw->ibuf + 12) || geo_cpu_hazard(draw->ibuf, 12) ||
+            (g_nubd && ubd_hits(draw->ibuf, draw->ibuf + 12)) || !nvn_host_readable(draw->ibuf, 12)) return 0;
+        const p_bind_buf *uniform = &S.ubo[0][0];
+        void *buffer; uint64_t offset, gpu;
+        if (!uniform->addr || uniform->size < 16 || uniform->addr > UINT64_MAX - 16 ||
+            nvn_sparse_alias(uniform->addr, uniform->addr + 16) || geo_cpu_hazard(uniform->addr, 16) ||
+            (g_nubd && ubd_hits(uniform->addr, uniform->addr + 16)) ||
+            !mtl_gpu_addr(uniform->addr, uniform->size, &buffer, &offset, &gpu)) return 0;
+        const void *contents = [(__bridge id<MTLBuffer>)buffer contents];
+        if (!contents) return 0;
+        float projection[4]; memcpy(projection, (const char *)contents + offset, sizeof projection);
+        if (!DmWideMapProjection(projection, (float)width, (float)height)) return 0;
+        uint16_t indices[6]; memcpy(indices, (const void *)(uintptr_t)draw->ibuf, sizeof indices);
+        float positions[4][2];
+        const char *vertex = (const char *)(uintptr_t)S.vbuf[0].address;
+        for (unsigned index = 0; index < 4; index++) memcpy(positions[index], vertex + index * 24, sizeof positions[index]);
+        if (DmWideMapMaskQuad(positions, indices, DM_GAME_WIDE_UI_WIDTH, DM_GAME_WIDE_UI_HEIGHT))
+            return DmWideMapMargin((uint32_t)width, (uint32_t)height, DM_GAME_WIDE_UI_WIDTH, DM_GAME_WIDE_UI_HEIGHT);
+        return 0;
+    }
+#endif
+#ifdef DM_GAME_WIDE_WORLD_MAP_WIDTH
+    if (program && program->sh[0] && program->sh[1] &&
+        !strncmp(program->sh[0]->key, DM_GAME_WIDE_MAP_VERTEX, 16) &&
+        !strncmp(program->sh[1]->key, DM_GAME_WIDE_MAP_FRAGMENT, 16) && DmWideUiSelected(width, height)) {
+        int textureId = (int)(S.tex[1][0] & 0xfffff), worldAtlas = 0, worldPulse = 0;
+        os_unfair_lock_lock(&g_rmu);
+        if (textureId > 0 && textureId < g_ntreg && g_treg[textureId].ok) {
+            worldAtlas = g_treg[textureId].t.d.width == DM_GAME_WIDE_WORLD_MAP_WIDTH && g_treg[textureId].t.d.height == DM_GAME_WIDE_WORLD_MAP_HEIGHT;
+#ifdef DM_GAME_WIDE_WORLD_PULSE_WIDTH
+            worldPulse = g_treg[textureId].t.d.width == DM_GAME_WIDE_WORLD_PULSE_WIDTH && g_treg[textureId].t.d.height == DM_GAME_WIDE_WORLD_PULSE_HEIGHT;
+#endif
+        }
+        os_unfair_lock_unlock(&g_rmu);
+        if ((worldAtlas || worldPulse) && draw && (draw->count == 6 || draw->count == 12) && draw->itype == 1 && !draw->ind && !draw->mdi_cnt &&
+            draw->instances == 1 && draw->prim == 4 && !draw->base_vertex && !S.restart.on &&
+            S.nattr >= 3 && S.attr[0].fmt == 0x22 && S.attr[0].stream == 0 && S.attr[0].offset == 0 &&
+            S.attr[2].fmt == 0x16 && S.attr[2].stream == 0 && S.attr[2].offset == 16 &&
+            S.stream[0].stride == 24 && !S.stream[0].divisor && S.vbuf[0].size == (uint64_t)draw->count * 16 && S.vbuf[0].address &&
+            (!S.has_vp || (S.vp[0][0] == 0 && S.vp[0][1] == 0 && S.vp[0][2] == width && S.vp[0][3] == height)) &&
+            (!R.has_sc || (R.sc.x == 0 && R.sc.y == 0 && R.sc.w == width && R.sc.h == height)) &&
+            draw->ibuf && draw->ibuf <= UINT64_MAX - (uint64_t)draw->count * 2 && nvn_host_readable(draw->ibuf, draw->count * 2) &&
+            !nvn_sparse_alias(draw->ibuf, draw->ibuf + draw->count * 2) && !geo_cpu_hazard(draw->ibuf, draw->count * 2) &&
+            !(g_nubd && ubd_hits(draw->ibuf, draw->ibuf + draw->count * 2)) &&
+            S.vbuf[0].address <= UINT64_MAX - S.vbuf[0].size && !g_pend_over &&
+            !nvn_sparse_alias(S.vbuf[0].address, S.vbuf[0].address + S.vbuf[0].size) &&
+            !geo_cpu_hazard(S.vbuf[0].address, S.vbuf[0].size) &&
+            !(g_nubd && ubd_hits(S.vbuf[0].address, S.vbuf[0].address + S.vbuf[0].size)) &&
+            nvn_host_readable(S.vbuf[0].address, S.vbuf[0].size)) {
+            const p_bind_buf *uniform = &S.ubo[0][0];
+            void *buffer; uint64_t offset, gpu;
+            if (!uniform->addr || uniform->size < 16 || uniform->addr > UINT64_MAX - 16 ||
+                nvn_sparse_alias(uniform->addr, uniform->addr + 16) || geo_cpu_hazard(uniform->addr, 16) ||
+                (g_nubd && ubd_hits(uniform->addr, uniform->addr + 16)) ||
+                !mtl_gpu_addr(uniform->addr, uniform->size, &buffer, &offset, &gpu)) return 0;
+            const void *contents = [(__bridge id<MTLBuffer>)buffer contents];
+            if (!contents) return 0;
+            float projection[4]; memcpy(projection, (const char *)contents + offset, sizeof projection);
+            if (!DmWideMapProjection(projection, (float)width, (float)height)) return 0;
+            uint16_t indices[12]; memcpy(indices, (const void *)(uintptr_t)draw->ibuf, draw->count * 2);
+            float positions[2][4][2], uvs[2][4][2];
+            const char *vertex = (const char *)(uintptr_t)S.vbuf[0].address;
+            unsigned quadCount = draw->count / 6;
+            for (unsigned index = 0; index < quadCount * 4; index++) {
+                memcpy(positions[index / 4][index % 4], vertex + index * 24, sizeof positions[0][0]);
+                memcpy(uvs[index / 4][index % 4], vertex + index * 24 + 16, sizeof uvs[0][0]);
+            }
+            const float SIZES[] = {DM_GAME_WIDE_WORLD_MAP_SIZES};
+            int matches = worldAtlas && DmWideWorldIconBatch(positions, uvs, indices, quadCount, DM_GAME_WIDE_WORLD_MAP_WIDTH,
+                                                             DM_GAME_WIDE_WORLD_MAP_HEIGHT, SIZES, sizeof SIZES / sizeof SIZES[0]);
+#ifdef DM_GAME_WIDE_WORLD_PULSE_WIDTH
+            uint64_t blend; memcpy(&blend, &S.blend[0], sizeof blend);
+            if (worldPulse && quadCount == 2 && S.color.blend_en == 1 && blend == DM_GAME_WIDE_WORLD_PULSE_BLEND &&
+                DmWideWorldPulse(positions, uvs, indices, DM_GAME_WIDE_WORLD_PULSE_WIDTH,
+                                 DM_GAME_WIDE_WORLD_PULSE_HEIGHT, DM_GAME_WIDE_WORLD_PULSE_EXTENT)) matches = 1;
+#endif
+            if (matches)
+                return DmWideMapMargin((uint32_t)width, (uint32_t)height, DM_GAME_WIDE_UI_WIDTH, DM_GAME_WIDE_UI_HEIGHT);
+        }
+    }
+#endif
+#ifdef DM_GAME_WIDE_MAP_ZOOM_BLEND
+    if (program && program->sh[0] && program->sh[1] &&
+        !strncmp(program->sh[0]->key, DM_GAME_WIDE_MAP_VERTEX, 16) &&
+        !strncmp(program->sh[1]->key, DM_GAME_WIDE_MAP_FRAGMENT, 16) && DmWideUiSelected(width, height) &&
+        draw && draw->prim == 4 && draw->instances == 1 && draw->itype == 1 && !draw->base_vertex &&
+        !draw->ind && !draw->mdi_cnt && !S.restart.on && !S.ds.st && !S.ds.dt && !S.ds.dw && S.color.blend_en == 1 &&
+        draw->count >= 6 && draw->count <= 6144 && draw->count % 6 == 0 &&
+        S.nattr >= 3 && S.attr[0].fmt == 0x22 && S.attr[0].stream == 0 && S.attr[0].offset == 0 &&
+        S.attr[2].fmt == 0x16 && S.attr[2].stream == 0 && S.attr[2].offset == 16 &&
+        S.stream[0].stride == 24 && !S.stream[0].divisor && S.vbuf[0].size == (uint64_t)draw->count * 16 &&
+        (!S.has_vp || (S.vp[0][0] == 0 && S.vp[0][1] == 0 && S.vp[0][2] == width && S.vp[0][3] == height)) &&
+        (!R.has_sc || (R.sc.x == 0 && R.sc.y == 0 && R.sc.w == width && R.sc.h == height))) {
+        uint64_t blend; memcpy(&blend, &S.blend[0], sizeof blend);
+        int textureId = (int)(S.tex[1][0] & 0xfffff), mapTexture = 0;
+        os_unfair_lock_lock(&g_rmu);
+        if (textureId > 0 && textureId < g_ntreg && g_treg[textureId].ok)
+            mapTexture = g_treg[textureId].t.d.width == DM_GAME_WIDE_MAP_TEXTURE_WIDTH &&
+                         g_treg[textureId].t.d.height == DM_GAME_WIDE_MAP_TEXTURE_HEIGHT;
+        os_unfair_lock_unlock(&g_rmu);
+        const uint64_t INDEX_BYTES = (uint64_t)draw->count * 2, VERTEX_BYTES = S.vbuf[0].size;
+        const p_bind_buf *uniform = &S.ubo[0][0];
+        void *buffer; uint64_t offset, gpu;
+        if (mapTexture && blend == DM_GAME_WIDE_MAP_ZOOM_BLEND && !g_pend_over &&
+            draw->ibuf && draw->ibuf <= UINT64_MAX - INDEX_BYTES &&
+            !nvn_sparse_alias(draw->ibuf, draw->ibuf + INDEX_BYTES) && !geo_cpu_hazard(draw->ibuf, INDEX_BYTES) &&
+            !(g_nubd && ubd_hits(draw->ibuf, draw->ibuf + INDEX_BYTES)) && nvn_host_readable(draw->ibuf, INDEX_BYTES) &&
+            S.vbuf[0].address && S.vbuf[0].address <= UINT64_MAX - VERTEX_BYTES &&
+            !nvn_sparse_alias(S.vbuf[0].address, S.vbuf[0].address + VERTEX_BYTES) &&
+            !geo_cpu_hazard(S.vbuf[0].address, VERTEX_BYTES) &&
+            !(g_nubd && ubd_hits(S.vbuf[0].address, S.vbuf[0].address + VERTEX_BYTES)) && nvn_host_readable(S.vbuf[0].address, VERTEX_BYTES) &&
+            uniform->addr && uniform->size >= 16 && uniform->addr <= UINT64_MAX - 16 &&
+            !nvn_sparse_alias(uniform->addr, uniform->addr + 16) && !geo_cpu_hazard(uniform->addr, 16) &&
+            !(g_nubd && ubd_hits(uniform->addr, uniform->addr + 16)) &&
+            mtl_gpu_addr(uniform->addr, uniform->size, &buffer, &offset, &gpu)) {
+            const void *contents = [(__bridge id<MTLBuffer>)buffer contents];
+            if (contents) {
+                float projection[4]; memcpy(projection, (const char *)contents + offset, sizeof projection);
+                const float MARKERS[][4] = {DM_GAME_WIDE_MAP_ZOOM_UV};
+                if (DmWideMapProjection(projection, (float)width, (float)height) &&
+                    DmWideMapZoomBatch((const void *)(uintptr_t)S.vbuf[0].address, VERTEX_BYTES,
+                                       (const void *)(uintptr_t)draw->ibuf, draw->count,
+                                       DM_GAME_WIDE_MAP_TEXTURE_WIDTH, DM_GAME_WIDE_MAP_TEXTURE_HEIGHT,
+                                       MARKERS, sizeof MARKERS / sizeof MARKERS[0]))
+                    return DmWideMapMargin((uint32_t)width, (uint32_t)height, DM_GAME_WIDE_UI_WIDTH, DM_GAME_WIDE_UI_HEIGHT);
+            }
+        }
+    }
+#endif
+    if (!program || !program->sh[0] || !program->sh[1] ||
+        strncmp(program->sh[0]->key, DM_GAME_WIDE_MAP_VERTEX, 16) ||
+        strncmp(program->sh[1]->key, DM_GAME_WIDE_MAP_FRAGMENT, 16) ||
+        !draw || draw->prim != 4 || draw->instances != 1 || draw->ind || draw->mdi_cnt || !S.ds.st ||
+        S.ds.sf_f != 3 || S.ds.sf_b != 3 || S.st_ref[0] != 1 || S.st_ref[1] != 1 ||
+        S.st_vmask[0] != 1 || S.st_vmask[1] != 1 || S.st_wmask[0] != 1 || S.st_wmask[1] != 1 ||
+        !DmWideUiSelected(width, height)) return 0;
+    if ((S.has_vp && (S.vp[0][0] != 0 || S.vp[0][1] != 0 || S.vp[0][2] != width || S.vp[0][3] != height)) ||
+        (R.has_sc && (R.sc.x != 0 || R.sc.y != 0 || R.sc.w != width || R.sc.h != height))) return 0;
+    int textureId = (int)(S.tex[1][0] & 0xfffff), mapTexture = 0;
+    os_unfair_lock_lock(&g_rmu);
+    if (textureId > 0 && textureId < g_ntreg && g_treg[textureId].ok)
+        mapTexture = g_treg[textureId].t.d.width == DM_GAME_WIDE_MAP_TEXTURE_WIDTH &&
+                     g_treg[textureId].t.d.height == DM_GAME_WIDE_MAP_TEXTURE_HEIGHT;
+    os_unfair_lock_unlock(&g_rmu);
+    if (!mapTexture) return 0;
+    const p_bind_buf *uniform = &S.ubo[0][0];
+    void *buffer; uint64_t offset, gpu;
+    if (!uniform->addr || uniform->size < 16 || uniform->addr > UINT64_MAX - 16 ||
+        g_pend_over || nvn_sparse_alias(uniform->addr, uniform->addr + 16) || geo_cpu_hazard(uniform->addr, 16) ||
+        (g_nubd && ubd_hits(uniform->addr, uniform->addr + 16)) ||
+        !mtl_gpu_addr(uniform->addr, uniform->size, &buffer, &offset, &gpu)) return 0;
+    const void *contents = [(__bridge id<MTLBuffer>)buffer contents];
+    if (!contents) return 0;
+    float projection[4]; memcpy(projection, (const char *)contents + offset, sizeof projection);
+    if (!DmWideMapProjection(projection, (float)width, (float)height)) return 0;
+    return DmWideMapMargin((uint32_t)width, (uint32_t)height, DM_GAME_WIDE_UI_WIDTH, DM_GAME_WIDE_UI_HEIGHT);
+}
+#endif
+#endif
 static void draw_(const p_draw *dw, const p_draw_idx *di) {
     if (!dw && !di) return;
     g_draw_binst = (uint32_t)(dw ? dw->base_instance : di->base_instance);   // c0 + 0x644 of the stages that read the driver segment (encode_args)
@@ -21932,6 +22174,25 @@ static void draw_(const p_draw *dw, const p_draw_idx *di) {
     if (cur_ds != g_enc_dss) { enc_r_dss(en, cur_ds); g_enc_dss = cur_ds; }
     NSUInteger tw = g_pass.tw, th = g_pass.th;
     double aspectScale = 1, effectiveAspect = dm_game_aspect();
+#ifdef DM_GAME_WIDE_UI_BUILD
+    aspectScale = DmWideUiScale(pr, di, tw, th);
+#ifdef DM_GAME_WIDE_PREVIEW_VERTEX
+    if (DmWideUiSelected(tw, th) && pr && pr->sh[0] && pr->sh[1] && di && di->prim == 4 &&
+        di->count == 6 && di->instances == 1 && !di->ind && !di->mdi_cnt &&
+        (!S.has_vp || (S.vp[0][0] == 0 && S.vp[0][1] == 0 && S.vp[0][2] == tw && S.vp[0][3] == th)) &&
+        (!R.has_sc || (R.sc.x == 0 && R.sc.y == 0 && R.sc.w == tw && R.sc.h == th)) &&
+        !strncmp(pr->sh[0]->key, DM_GAME_WIDE_PREVIEW_VERTEX, 16) && !strncmp(pr->sh[1]->key, DM_GAME_WIDE_PREVIEW_FRAGMENT, 16)) {
+        int textureId = (int)(S.tex[1][0] & 0xfffff), previewTexture = 0;
+        os_unfair_lock_lock(&g_rmu);
+        if (textureId > 0 && textureId < g_ntreg && g_treg[textureId].ok)
+            previewTexture = g_treg[textureId].t.d.width == DM_GAME_WIDE_PREVIEW_WIDTH && g_treg[textureId].t.d.height == DM_GAME_WIDE_PREVIEW_HEIGHT;
+        os_unfair_lock_unlock(&g_rmu);
+        uint64_t blend; memcpy(&blend, &S.blend[0], sizeof blend);
+        if (previewTexture && blend == DM_GAME_WIDE_PREVIEW_BLEND)
+            aspectScale = DmWidePreviewScale((uint32_t)tw, (uint32_t)th, DM_GAME_WIDE_UI_WIDTH, DM_GAME_WIDE_UI_HEIGHT);
+    }
+    #endif
+#endif
     if (effectiveAspect > 16.0 / 9.0 && R.rt.n > 0 && R.rt.color[0] && R.rt.color[0]->serial == g_aspect_canvas &&
         (dw ? dw->count : di ? di->count : 0) == 6) {
         int scenePicture = 0, textureId = (int)(S.tex[1][0] & 0xfffff);
@@ -21959,6 +22220,13 @@ static void draw_(const p_draw *dw, const p_draw_idx *di) {
         unsigned ed_need = g_ed_dirty | (~g_ed.ok & ED_ALL_DYN);
         static int _previousWideAspect;
         int wideAspect = effectiveAspect > 16.0 / 9.0;
+#ifdef DM_GAME_WIDE_UI_BUILD
+        wideAspect |= aspectScale != 1;
+#endif
+#if defined(DM_GAME_WIDE_UI_BUILD) && defined(DM_GAME_WIDE_MAP_VERTEX)
+        double mapOffset = DmWideMapOffset(pr, di, tw, th);
+        wideAspect |= mapOffset != 0;
+#endif
         // The scale can change per draw without an NVN viewport or scissor command.
         if (wideAspect || _previousWideAspect) ed_need |= ED_VP | ED_SC;
         _previousWideAspect = wideAspect;
@@ -21977,6 +22245,9 @@ static void draw_(const p_draw *dw, const p_draw_idx *di) {
             if (ed_need & ED_VP) {
                 MTLViewport v = S.has_vp ? (MTLViewport){S.vp[0][0], S.vp[0][1], S.vp[0][2], S.vp[0][3], S.dr[0], S.dr[1]} : (MTLViewport){0, 0, tw, th, 0, 1};
                 if (aspectScale != 1) { v.originX = tw / 2.0 + (v.originX - tw / 2.0) * aspectScale; v.width *= aspectScale; }
+#if defined(DM_GAME_WIDE_UI_BUILD) && defined(DM_GAME_WIDE_MAP_VERTEX)
+                v.originX += mapOffset;
+#endif
                 if (vp_oll) { v.originY += v.height; v.height = -v.height; }   // the viewport command's recording device origin
                 // Viewport swizzle: NEGATIVE_Y negates clip y, the same as the viewport flipped about its centre; facing is decided after it on the GPU as in Metal, so the winding stays.
                 // Other swizzles (axis exchanges, negated x / z / w) are no viewport change and are drawn unswizzled
