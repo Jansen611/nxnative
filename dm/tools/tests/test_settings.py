@@ -20,6 +20,27 @@ class ResolutionSetting(unittest.TestCase):
                 self.assertEqual(fps['default'],'60')
                 self.assertEqual(fps['options'],[['30','30 fps'],['60','60 fps']])
 
+class CameraAspectSetting(unittest.TestCase):
+    # A camera-only build offers a separate opt-in without duplicating richer screen-shape controls.
+    def test_camera_only_picture_shape(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(settings.nacp, 'languages', return_value=['en-US']):
+            PATH = Path(tmp) / 'main.fixups.tsv'
+            for platform in ('ios', 'mac'):
+                for header, expected in (
+                    ('', False),
+                    ('# CAMERA_ASPECT\t1\n', True),
+                    ('# CAMERA_ASPECT\t1\n# SCREEN_ASPECT\t1\n', False),
+                    ('# CAMERA_ASPECT\t1\n# SCREEN_SIZE\t1\n', False),
+                ):
+                    PATH.write_text(header)
+                    with patch.dict(settings.os.environ, {'SETTINGS_PLATFORM': platform}):
+                        ROWS = settings.build('0100152000022000', tmp, 'unused')['settings']
+                    WIDE = [row for row in ROWS if row['env'] == 'DM_WIDESCREEN']
+                    self.assertEqual(bool(WIDE), expected, (platform, header))
+                    if WIDE:
+                        self.assertEqual(WIDE[0]['default'], '0')
+                        self.assertEqual(WIDE[0]['options'], [['0', 'Switch 16:9'], ['1', 'Match screen']])
+
 class FrameRateOption(unittest.TestCase):
     def test_120_for_a_game_checked_at_that_speed_on_either_platform(self):
         with tempfile.TemporaryDirectory() as tmp,patch.object(settings.nacp,'languages',return_value=['en-US']):

@@ -449,8 +449,8 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 
 - **`build` → unreviewed**, rendering, unreviewed, judgement: Mario Kart 8 Deluxe 4.0.1 camera aspect (experimental). The render-layer update, its projection records and the projection vtable were read in this build's rewritten main; the stored aspect is the field the game's own projection calculator writes. No function-matched form yet, and the layer, viewport and scene eligibility rules that MK8-online reported are not ported, so the stub relies on the projection structure alone
 
-- **4.0.1 `main`** `158c0c73…` ([patches.py:77](../../dm/games/0100152000022000/patches.py#L77))
-  - stub `+0x3cc4e0`: experimental widescreen: a 16:9 projection takes the host aspect (state +0x200) and acknowledges it (+0x204)
+- **4.0.1 `main`** `158c0c73…` ([patches.py:96](../../dm/games/0100152000022000/patches.py#L96))
+  - stub `+0x3cc4e0`: experimental widescreen: a 16:9 projection takes or restores the host aspect (state +0x200) and acknowledges it (+0x204)
   - launcher capabilities: CAMERA_ASPECT
 
 ### Mario Kart World

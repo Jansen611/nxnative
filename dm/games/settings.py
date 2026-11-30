@@ -85,6 +85,7 @@ def build(gid, patched, control, other_programs=()):
 
     def shown(cond, n):
         if '&' in cond: return all(shown(c, n) for c in cond.split('&'))
+        if cond.startswith('!'): return not shown(cond[1:], n)
         if cond == 'always': return True
         if cond == 'mac-mic': return mac_mic
         if cond == 'vi-hdr':

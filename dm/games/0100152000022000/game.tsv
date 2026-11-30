@@ -40,9 +40,9 @@ app_pool	0xCD500000
 sys_resource	0x0
 
 # ---- Widescreen (experimental) ----
-# The camera-aspect stub in patches.py changes the 3D projection; the host presents the original 16:9 canvas at the acknowledged aspect and
-# compensates UI quads centred at 16:9. That needs the game's final depth-free canvas recognised: rgb10a2, at least 640 wide (the value is
-# being verified for 4.0.1; without a match the UI is stretched with the scene).
+# The camera-aspect stub in patches.py changes the projection; the host presents the 16:9 canvas at the acknowledged aspect and compensates
+# UI quads centred at 16:9. A 4.0.1 race frame draws UI into a 1920x1080 RGB10A2 canvas before copying it to the window. Other scenes and
+# canvas eligibility remain unverified.
 wide_canvas	rgb10a2 640
 
 # ---- Shader split ----

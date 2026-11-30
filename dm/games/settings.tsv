@@ -39,6 +39,7 @@ DM_MIC	toggle	-	0	mac-mic	Controls	Microphone	Lets the game hear your microphone
 DM_MIC_GAIN	range	1:8:0.5	1	mac-mic	Controls	Microphone gain		needs=DM_MIC=1
 DM_SCREEN_ASPECT	choice	auto=Match screen?platform:ios,1.6=MacBook (16:10)?platform:mac,1.43=iPhone Duo screen (1.43:1),0=16:9 (Switch)	auto|0	fixups:SCREEN_ASPECT	Game	Picture shape	Taller shapes render more pixels and can increase GPU time and heat.
 DM_SCREEN_SIZE	choice	0=Switch 16:9,auto=Match screen	0	fixups:SCREEN_SIZE	Game	Picture shape	Match screen uses up to 19.5:9 and keeps 16:9 on narrower screens.	level=basic
+DM_WIDESCREEN	choice	0=Switch 16:9,1=Match screen	0	fixups:CAMERA_ASPECT&!fixups:SCREEN_ASPECT&!fixups:SCREEN_SIZE	Game	Picture shape	Experimental: match wider screens up to 19.5:9; other scenes may not be supported.	level=basic
 DM_PRESENT_SNAP	toggle	-	DM_GAME_PRESENT_SNAP	gfxapi:nvn	Performance	Frame buffering	Up to one frame more display latency.
 DM_PSO_MTL4	toggle	-	DM_GAME_PSO_MTL4|1	gfxapi:nvn	Performance	Metal 4 pipelines	Keeps a pipeline archive; uses more memory.
 DM_PSO_PREBUILD	toggle	-	1	gfxapi:nvn	Performance	Pipeline prebuild	The first start waits a few minutes for it, once.	needs=DM_PSO_MTL4=1
