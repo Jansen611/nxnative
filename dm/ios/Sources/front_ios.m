@@ -23,6 +23,8 @@ void dm_gamepad_inactive(void);
 #import "DmLayout.h"
 #import "DmGameMenu.h"
 #import "DmRotation.h"
+#import "DmWidescreenArt.h"
+#include "DmWidescreenArtPrototype.h"
 
 void front_ios_boot(void);
 int front_ios_boot_ok(void);
@@ -91,6 +93,10 @@ static void tv_attach(void);
 
 @interface DmRootVC : UIViewController
 @property (nonatomic, strong) DmGameView *game;
+@property (nonatomic, strong) DmWidescreenArt *WidescreenArt;
+@property (nonatomic) DmMk8PrototypeState PrototypeState;
+@property (nonatomic) BOOL ArtworkLayoutEligible;
+@property (nonatomic) NSInteger LastPrototypeArtwork;
 @property (nonatomic, strong) UIView *pad;
 @property (nonatomic, strong) UILabel *fps;
 @property (nonatomic) BOOL launched;
@@ -104,6 +110,7 @@ static void tv_attach(void);
 #endif
 - (void)startGame;
 - (void)showFPS:(BOOL)on;
+- (void)UpdatePrototypeArtwork;
 @end
 static DmRootVC *g_root;
 static CGFloat g_picture_aspect = DM_PICTURE_16_9;   // the presented picture's width / height (front_picture_shape); main thread
@@ -180,6 +187,14 @@ static void launcher_done(void) { [g_root startGame]; }
     if (self.fill) LOG("front end: picture Fill (DM_PICTURE_FIT=fill), the 16:9 picture covers the screen in landscape and its edges are cropped");
     self.view.clipsToBounds = YES;   // with Fill the game view is larger than the screen
     self.view.window.traitOverrides.preferredContentSizeCategory = UIContentSizeCategorySmall;   // UIKit draws the in-game menu (GameMenu.swift) in this window: it keeps one compact text size over the game, whatever the system's text size
+    NSString *ART_DIRECTORY = [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"dm/widescreen-art"];
+    self.WidescreenArt = [DmWidescreenArt CreateWithDirectory:ART_DIRECTORY];
+    if (self.WidescreenArt) {
+        [self.view addSubview:self.WidescreenArt];   // behind the opaque game view
+        self.LastPrototypeArtwork = -1;
+        [NSTimer scheduledTimerWithTimeInterval:1.0 / 30.0 target:self selector:@selector(UpdatePrototypeArtwork) userInfo:nil repeats:YES];
+        LOG("front end: experimental Mario Kart side art enabled; scene tags are asynchronous and loading is inferred");
+    }
     self.game = [[DmGameView alloc] initWithFrame:self.view.bounds];
     dm_prewarm_upload_schedule();
     [self.view addSubview:self.game];
@@ -200,6 +215,7 @@ static void launcher_done(void) { [g_root startGame]; }
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     CGRect b = self.view.bounds; if (!self.game) return;
+    self.WidescreenArt.frame = b;
     CGRect division = CGRectNull;   // an iPhone Duo's fold, as UIKit reports it (iOS 27.1)
     NSMutableArray<NSString *> *regionLog = [NSMutableArray array];
 #if __has_include(<UIKit/UIHingeInteraction.h>)
@@ -218,6 +234,8 @@ static void launcher_done(void) { [g_root startGame]; }
     if (!onTV && !layout.separated) dm_game_aspect_drawable(b.size.width, b.size.height);
     else dm_game_aspect_drawable(1, 1);   // the split or TV layout does not use the full phone window
     if (!onTV) self.game.frame = layout.game;
+    self.ArtworkLayoutEligible = !onTV && !layout.separated;
+    [self.WidescreenArt SetPictureFrame:self.ArtworkLayoutEligible ? layout.game : CGRectNull];
     layout.topSafeOnly = duoPortrait;
     NSString *line = [NSString stringWithFormat:@"%@, hinge %ld%s, divisions %@, picture %@, controls %@", onTV ? @"pad only (picture on the TV)" : layout.separated ? @"split" : self.fill ? @"overlay, Fill" : @"overlay",
                       (long)self.hingeStatus, self.partiallyOpen ? " (half open)" : "", regionLog, NSStringFromCGRect(layout.game), NSStringFromCGRect(layout.controls)];
@@ -229,6 +247,20 @@ static void launcher_done(void) { [g_root startGame]; }
         CGFloat u = layout.separated ? MIN(MIN(s.size.height / 430.0, s.size.width / 700.0), 1.3) : MIN(b.size.height / 430.0, 1.3);
         self.fps.frame = CGRectMake(floor(CGRectGetMinX(s) + 130 * u), floor(CGRectGetMinY(s) + 22 * u - 11), 64, 22);
     }
+}
+// Sample the experimental scene tags on the main thread; this is not frame-synchronised.
+- (void)UpdatePrototypeArtwork {
+    uint32_t TAGS = 0;
+    int AVAILABLE = DmMk8PrototypeSceneTags(&TAGS);
+    DmMk8PrototypeState STATE = self.PrototypeState;
+    DmMk8PrototypeArtwork SELECTION = DmMk8PrototypeSelect(&STATE, AVAILABLE, TAGS, dm_game_aspect(), CACurrentMediaTime());
+    self.PrototypeState = STATE;
+    if ((NSInteger)SELECTION != self.LastPrototypeArtwork) {
+        self.LastPrototypeArtwork = SELECTION;
+        LOG("front end: experimental Mario Kart side art %d (tags %#x, available %d)", (int)SELECTION, TAGS, AVAILABLE);
+    }
+    CGRect PICTURE = self.ArtworkLayoutEligible && self.game.superview == self.view ? self.game.frame : CGRectNull;
+    [self.WidescreenArt SetArtwork:(DmWidescreenArtwork)SELECTION pictureFrame:PICTURE];
 }
 - (void)showFPS:(BOOL)on {   // the frame-rate counter: DM_SHOW_FPS at Play, then the in-game menu
     if (on && !self.fps) { self.fps = front_ios_fps_label(); [self.view addSubview:self.fps]; [self.view setNeedsLayout]; }   // above the pad, which hides while a controller is connected
@@ -308,7 +340,11 @@ static void tv_attach(void) {
 }
 static void tv_detach(void) {
     DmGameView *v = g_root.game; g_tv = nil; v.maxPixelWidth = 0;
-    if (v && v.superview != g_root.view) { [g_root.view insertSubview:v atIndex:0]; [g_root.view setNeedsLayout]; }
+    if (v && v.superview != g_root.view) {
+        if (g_root.WidescreenArt) [g_root.view insertSubview:v aboveSubview:g_root.WidescreenArt];
+        else [g_root.view insertSubview:v atIndex:0];
+        [g_root.view setNeedsLayout];
+    }
     if (g_tv_mode_was >= 0) { dm_set_opmode(g_tv_mode_was); g_tv_mode_was = -1; dm_gamepad_opmode_changed(); }
     LOG("front end: TV disconnected, the picture is back on the phone");
 }

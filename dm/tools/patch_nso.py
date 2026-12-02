@@ -1496,7 +1496,7 @@ if (BUILD_ID in FRAME_STEP or FS_MATCH or (NAME == 'main' and 'CAMERA_ASPECT' in
         # The loader supplies zero-filled BSS/key pages for a front patch area.
         # Reserve the frame state after the key page there too; stubs reach it by ADRP.
         IMAGE_SIZE = FS_STATE_OFF + 0x4000
-    _frameStateBytes = 0x20c if 'SCREEN_SIZE' in PATCHES['CAPABILITIES'].get(BUILD_ID, ()) else 0x208 if 'CAMERA_ASPECT' in PATCHES['CAPABILITIES'].get(BUILD_ID, ()) else 0x40
+    _frameStateBytes = 0x210 if 'SCENE_TAGS' in PATCHES['CAPABILITIES'].get(BUILD_ID, ()) else 0x20c if 'SCREEN_SIZE' in PATCHES['CAPABILITIES'].get(BUILD_ID, ()) else 0x208 if 'CAMERA_ASPECT' in PATCHES['CAPABILITIES'].get(BUILD_ID, ()) else 0x40
     assert FS_STATE_OFF % 0x1000 == 0 and (FAR or FS_STATE_OFF + _frameStateBytes <= PATCH_OFF) and not any(IMG[FS_STATE_OFF:]), 'frame step state page'
 # What frame step and stub code (STUBS below) may write: a site whose original bytes match and that holds no rewrite site, the cuts list (<name>.cuts.tsv) that names it, and
 # data addresses read from the original text
@@ -1527,6 +1527,7 @@ if FS_STATE_OFF and (BUILD_ID in FRAME_STEP or FS_MATCH):   # the build's stubs 
                                             found=FS_MATCH[3] if FS_MATCH else None, capabilities=set(), address=lambda off, lo_off=None: stub_address(off, 'frame step', lo_off))
     (FS_MATCH[0]['stub'] if FS_MATCH else FRAME_STEP[BUILD_ID])(fs); RENDER_SCALE = fs.render_scale; STEP_MAX = fs.step_max; FS_CAPABILITIES = fs.capabilities
     if 'CAMERA_ASPECT' in FS_CAPABILITIES: assert FAR or FS_STATE_OFF + 0x208 <= PATCH_OFF, 'camera aspect state page'
+    if 'SCENE_TAGS' in FS_CAPABILITIES: assert FAR or FS_STATE_OFF + 0x210 <= PATCH_OFF, 'scene tag state page'
 
 # ---- Stubs (the modules whose patch file has STUBS of their build) ----
 # A fix of the game's own code that needs more instructions than its sites hold: STUBS[build ID](ctx) in its patches.py assembles them into the patch area and branches there from

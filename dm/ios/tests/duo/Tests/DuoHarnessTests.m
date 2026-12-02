@@ -11,6 +11,7 @@
 #endif
 #import "DmLayout.h"
 #import "DmGameMenu.h"
+#import "DmWidescreenArt.h"
 #import "DuoHarnessRuntime.h"
 #import "DmRotation.h"
 #include "dm_input.h"
@@ -563,6 +564,34 @@ static Class DuoHarnessInstallReservedRegionProbe(UIView *view) API_AVAILABLE(io
     [self waitForExpectations:@[restored] timeout:2];
     [root.view layoutIfNeeded];
     XCTAssertEqualWithAccuracy(game.frame.size.width / game.frame.size.height, 16.0 / 9.0, 0.01);
+}
+
+// Artwork follows a valid picture and hides for TV, split and wide-picture layouts.
+- (void)testArtworkFollowsPictureFrameAndHidesForInvalidLayout {
+    NSFileManager *MANAGER = NSFileManager.defaultManager;
+    NSURL *DIRECTORY = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString] isDirectory:YES];
+    XCTAssertTrue([MANAGER createDirectoryAtURL:DIRECTORY withIntermediateDirectories:YES attributes:nil error:nil]);
+    UIGraphicsImageRenderer *RENDERER = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(2, 2)];
+    UIImage *IMAGE = [RENDERER imageWithActions:^(UIGraphicsImageRendererContext *CONTEXT) {
+        [UIColor.blueColor setFill];
+        [CONTEXT fillRect:CGRectMake(0, 0, 2, 2)];
+    }];
+    NSData *PNG = UIImagePNGRepresentation(IMAGE);
+    for (NSString *NAME in @[@"main-menu-left.png", @"main-menu-right.png", @"character-select-left.png", @"character-select-right.png"])
+        XCTAssertTrue([PNG writeToURL:[DIRECTORY URLByAppendingPathComponent:NAME] atomically:YES]);
+    DmWidescreenArt *ART = [DmWidescreenArt CreateWithDirectory:DIRECTORY.path];
+    XCTAssertNotNil(ART);
+    ART.frame = CGRectMake(0, 0, 2340, 1080);
+    [ART SetArtwork:DmWidescreenArtworkMain pictureFrame:CGRectMake(210, 0, 1920, 1080)];
+    XCTAssertFalse(ART.hidden);
+    XCTAssertFalse(ART.userInteractionEnabled);
+    [ART SetPictureFrame:CGRectNull];
+    XCTAssertTrue(ART.hidden);
+    [ART SetPictureFrame:CGRectMake(0, 0, 2340, 1080)];
+    XCTAssertTrue(ART.hidden);
+    [ART SetPictureFrame:CGRectMake(210, 0, 1920, 1080)];
+    XCTAssertFalse(ART.hidden);
+    XCTAssertTrue([MANAGER removeItemAtURL:DIRECTORY error:nil]);
 }
 
 - (void)testSmallSeparatedHitTargetsMeetMinimumsWithoutGrowingArtwork {

@@ -32,6 +32,29 @@ static void fps_40(void) {
     puts("40 fps only for a stub in ticks of 1/120 s (FRAME_STEP_120), the step's unit in the state page: OK");
 }
 
+// Scene tags are exposed only for the exact patched Mario Kart build and its full state page.
+static void TestMk8PrototypeSceneTags(void) {
+    _Alignas(8) uint8_t page[0x210] = {0};
+    module_t module = {.base = page, .size = sizeof page, .camera_aspect = 1, .scene_tags = 1};
+    uint32_t tags = 0;
+    strcpy(module.name, "main");
+    strcpy(module.build_id, "00000000000000000000000000000000");
+    install_fps_state(&module);
+    assert(!DmMk8PrototypeSceneTags(&tags));
+    strcpy(module.build_id, "158c0c7399aabd7bf83795c2ef3484c7");
+    module.scene_tags = 0;
+    install_fps_state(&module);
+    assert(!DmMk8PrototypeSceneTags(&tags));
+    module.scene_tags = 1;
+    install_fps_state(&module);
+    __atomic_store_n((uint32_t *)(void *)(page + 0x20c), 0x400, __ATOMIC_RELEASE);
+    assert(DmMk8PrototypeSceneTags(&tags) && tags == 0x400);
+    assert(!DmMk8PrototypeSceneTags(NULL));
+    atomic_store(&g_mk8PrototypeState, NULL);
+    atomic_store(&g_aspect_state, NULL);
+    dm_fps_state = NULL;
+}
+
 // ALIAS_CUT rows in fixups.tsv: restored at load on a 64 GB Mac alias region, kept under a smaller DM_ALIAS_SIZE or DM_KEEP_ALIAS_CUTS=1, and fail-closed on byte mismatch.
 static void alias_cuts(void) {
     char dir[] = "/tmp/dm_alias_cut_XXXXXX";
@@ -121,6 +144,7 @@ static void unload(int i) { h_ro_UnloadModule(&handles[i - 1]); assert(!g_mod[i]
 
 int main(void) {
     fps_40();
+    TestMk8PrototypeSceneTags();
     alias_cuts();
     FILE *manifest = tmpfile(); assert(manifest);
     fputs("# NRO manifest\n\nrefused 00 128\n", manifest);

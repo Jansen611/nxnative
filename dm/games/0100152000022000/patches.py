@@ -1,6 +1,6 @@
 # Mario Kart 8 Deluxe (0100152000022000): the rewriter's patches of this game's own code. dm/tools/patch_nso.py loads every profile's patches.py;
 # STUBS and CAPABILITIES as described there ("Stubs", "Capabilities").
-from nso_asm import ADRP, B
+from nso_asm import ADRP, B, BL
 
 # 4.0.1 (v1507328). The render-layer update (main+0x3cc218) finishes its per-layer animation and view updates, then calls the layout and
 # viewport calculators with the manager (x20). Between them each layer's projection object is complete and the frustum has not been built:
@@ -13,6 +13,12 @@ from nso_asm import ADRP, B
 # Adapted from the method MK8-online's ultrawide PR (#59) reported for this build; the code is ours.
 CAMERA_WORDS = (
     ('', 0xB9420209, None),            # ldr w9,[x16,#0x200]      requested aspect, 0 = off
+    ('', 0x91083211, None),            # add x17,x16,#0x20c       scene tag bits
+    ('', 0x88DFFE31, None),            # ldar w17,[x17]
+    ('', 0x7218023F, None),            # tst w17,#0x100           a second race view
+    ('', 0x1A9F0129, None),            # csel w9,w9,wzr,eq        keep only without one
+    ('', 0x721D023F, None),            # tst w17,#0x8             the Race object
+    ('', 0x1A9F1129, None),            # csel w9,w9,wzr,ne        keep only with it (pause too)
     ('', 0xB942060D, None),            # ldr w13,[x16,#0x204]     last acknowledged aspect
     ('', 0x2A0D0131, None),            # orr w17,w9,w13
     ('', None, ('cbz', 17, 'end')),    # nothing requested or previously applied
@@ -93,8 +99,50 @@ def CameraAspect(ctx):
     ctx.put(site, [B(site, start) | 0x80000000],
             'experimental widescreen: a 16:9 projection takes or restores the host aspect (state +0x200) and acknowledges it (+0x204)')
 
-STUBS = {'158c0c7399aabd7bf83795c2ef3484c7': CameraAspect}
-CAPABILITIES = {'158c0c7399aabd7bf83795c2ef3484c7': ('CAMERA_ASPECT',)}
+# Scene tags: the UI manager's copied object list, sampled where main+0x8bd7f8 resumes it, one bit per object ID:
+# 33/44/47/105/117/58/111/112, 102-104 and the menu IDs 32/35/37/53. The words are those the isolated diagnostic ran with.
+SCENE_TAG_SITE = 0x8BD7F8
+SCENE_TAG_ORIGINAL = 'e80b80b9'          # ldrsw x8,[sp,#8], re-executed at the stub's end
+SCENE_HEAD = (0xB9400BE9, 0x7100813F, 0x540004E8, 0xF9400BEA, 0xB40004AA,
+              0x5280000B, 0x34000489, 0xF840854C, 0xB40003EC, 0xB940E98D)
+SCENE_CHAIN = (0x54000041, 0x3200016B, 0x7100B1BF, 0x54000041, 0x321F016B, 0x7100BDBF, 0x54000041, 0x321E016B,
+               0x7101A5BF, 0x54000041, 0x321D016B, 0x7101D5BF, 0x54000041, 0x321C016B, 0x7100E9BF, 0x54000041,
+               0x321B016B, 0x7101BDBF, 0x54000041, 0x321A016B, 0x7101C1BF, 0x54000041, 0x3219016B, 0x710199BF,
+               0x54000083, 0x7101A1BF, 0x54000048, 0x3218016B, 0x51000529, 0x17FFFFDE)
+SCENE_FINISH = (0x5280000B, None, 0x91083210, 0x889FFE0B, 0xB9800BE8, 0xD65F03C0)   # None: adrp to the state page
+SCENE_MENU = (0x710081BF, 0x54000041, 0x3217016B, 0x71008DBF, 0x54000041, 0x3216016B, 0x710095BF,
+              0x54000041, 0x3215016B, 0x7100D5BF, 0x54000041, 0x3214016B, 0x710085BF, 0x14000000)
+
+
+# Sample the game's copied UI list into the state page, then run the displaced instruction and return.
+def SceneTags(ctx):
+    ctx.site(SCENE_TAG_SITE, SCENE_TAG_ORIGINAL)
+    start = ctx.here()
+    words = list(SCENE_HEAD)
+    cross_at = len(words)
+    words.append(0)
+    chain_at = len(words)
+    words.extend(SCENE_CHAIN)
+    for word in SCENE_FINISH:
+        words.append(ADRP(16, start + 4 * len(words), ctx.state) if word is None else word)
+    menu_at = len(words)
+    words.extend(SCENE_MENU)
+    words[cross_at] = B(start + 4 * cross_at, start + 4 * menu_at)
+    words[-1] = B(start + 4 * (len(words) - 1), start + 4 * chain_at)
+    for word in words:
+        ctx.emit(word)
+    ctx.put(SCENE_TAG_SITE, [BL(SCENE_TAG_SITE, start)],
+            "experimental widescreen: the UI manager's object list is sampled into the state page (+0x20c)")
+
+
+# Both stubs of this build: the camera aspect and the scene tags it is gated on.
+def WidescreenStubs(ctx):
+    CameraAspect(ctx)
+    SceneTags(ctx)
+
+
+STUBS = {'158c0c7399aabd7bf83795c2ef3484c7': WidescreenStubs}
+CAPABILITIES = {'158c0c7399aabd7bf83795c2ef3484c7': ('CAMERA_ASPECT', 'SCENE_TAGS')}
 
 BINDING = [
     {'what': 'Mario Kart 8 Deluxe 4.0.1 camera aspect (experimental)', 'now': 'build', 'goal': 'unreviewed', 'purpose': 'rendering',

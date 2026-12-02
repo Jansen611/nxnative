@@ -448,6 +448,7 @@ static void read_layout(module_t *m, const char *dir) {
         else if (!strcmp(key, "DATA_OFF")) m->data_off = v;
         else if (!strcmp(key, "FPS_STATE_OFF")) m->fps_state_off = v;
         else if (!strcmp(key, "CAMERA_ASPECT")) m->camera_aspect = v == 1;
+        else if (!strcmp(key, "SCENE_TAGS")) m->scene_tags = v == 1;
         else if (!strcmp(key, "SCREEN_SIZE")) m->screen_size = v == 1;
         else if (!strcmp(key, "RENDER_SCALE")) m->render_scale_max = (uint32_t)v;
         else if (!strcmp(key, "MOVIE_NATIVE_COLOR_KEYS")) m->movie_native_color_keys = v == 1;
@@ -515,6 +516,7 @@ static const char *g_fps_mod;   // the module holding the state page (for the lo
 static float g_render_scale_max = 1.0f;   // the render-scale stub's largest scale (RENDER_SCALE in its fixups table; 1 for a stub that only lowers the game's size)
 static pthread_mutex_t g_aspect_mu = PTHREAD_MUTEX_INITIALIZER;
 static _Atomic(uint8_t *) g_aspect_state;
+static _Atomic(uint8_t *) g_mk8PrototypeState;
 static float g_aspect_drawable;
 static int g_aspect_enabled;
 static int g_screen_size_enabled;
@@ -564,12 +566,22 @@ float dm_game_aspect(void) {
     float ratio; memcpy(&ratio, &bits, sizeof ratio);
     return ratio;
 }
+
+// Read the build-gated experimental UI mask; it does not identify a presented frame.
+int DmMk8PrototypeSceneTags(uint32_t *tags) {
+    uint8_t *state = atomic_load_explicit(&g_mk8PrototypeState, memory_order_acquire);
+    if (!state || !tags) return 0;
+    *tags = atomic_load_explicit((_Atomic uint32_t *)(void *)(state + 0x20c), memory_order_acquire);
+    return 1;
+}
 static int g_fstep_t120;                  // the frame step stub takes ticks of 1/120 s (the FRAME_STEP_120 capability): the page's unit (+0x38) is 120, and 40 fps is taken
 static void install_fps_state(module_t *m) {
     int cameraAspectEnabled = m->camera_aspect && !strcmp(m->name, "main");   // CAMERA_ASPECT is only written by a registered build's verified camera stub
+    int sceneTagsEnabled = m->scene_tags && cameraAspectEnabled && !strcmp(m->build_id, "158c0c7399aabd7bf83795c2ef3484c7");
     g_screen_size_enabled = m->screen_size && !strcmp(m->name, "main");
-    if (m->fps_state_off > m->size || m->size - m->fps_state_off < (g_screen_size_enabled ? 0x20c : cameraAspectEnabled ? 0x208 : 0x40) || m->fps_state_off < m->key_page_off + m->key_page_size) die("%s: frame step state page out of range", m->name);
+    if (m->fps_state_off > m->size || m->size - m->fps_state_off < (sceneTagsEnabled ? 0x210 : g_screen_size_enabled ? 0x20c : cameraAspectEnabled ? 0x208 : 0x40) || m->fps_state_off < m->key_page_off + m->key_page_size) die("%s: frame step state page out of range", m->name);
     dm_fps_state = m->base + m->fps_state_off; g_fps_mod = m->name; dm_fps_step_max = (int)m->step_max;
+    if (sceneTagsEnabled) atomic_store_explicit(&g_mk8PrototypeState, dm_fps_state, memory_order_release);
     if (cameraAspectEnabled) {
         pthread_mutex_lock(&g_aspect_mu);
         atomic_store_explicit(&g_aspect_state, dm_fps_state, memory_order_release);

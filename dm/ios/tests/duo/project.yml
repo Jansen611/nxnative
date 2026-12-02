@@ -13,6 +13,7 @@ targets:
       - path: ../../Sources/PrewarmUpload.swift
       - path: ../../Sources/LauncherSettings.swift
       - path: ../../Sources/DmGamepad.m
+      - path: ../../Sources/DmWidescreenArt.m
       - path: ../../Sources/front_ios.m
     dependencies:
       - sdk: UIKit.framework
