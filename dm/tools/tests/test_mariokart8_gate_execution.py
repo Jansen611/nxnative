@@ -20,7 +20,7 @@ SPECIFICATION.loader.exec_module(PROFILE)
 class MarioKartCameraGateExecution(unittest.TestCase):
     # Execute the candidate gate for pause, conflicting tags and unknown mask bits.
     def test_candidate_gate_on_conflicting_scene_tags(self):
-        WORDS = [word for _, word, _ in PROFILE.CAMERA_WORDS[:7]]
+        WORDS = [word for _, word, _ in PROFILE._cameraWords[:7]]
         self.assertTrue(all(word is not None for word in WORDS))
         INSTRUCTIONS = "\n".join(f'".long 0x{word:08x}\\n"' for word in WORDS)
         SOURCE = r"""

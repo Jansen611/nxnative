@@ -17,8 +17,8 @@ void *front_metal_layer(void);
 // Publish the available display shape; the returned aspect is the one acknowledged by the game camera.
 void dm_game_aspect_drawable(double width, double height);
 float dm_game_aspect(void);
-// Experimental 4.0.1 Mario Kart UI tags; these are asynchronous, not a presented-frame snapshot.
-int DmMk8PrototypeSceneTags(uint32_t *tags);
+// Read an enabled game's asynchronous UI tags, not a presented-frame snapshot.
+int DmGameSceneTags(uint32_t *tags);
 // The highest refresh rate of the screen the game is shown on in Hz, 0 = not known (front_mac.m: the window's screen; front_ios.m: the game view's screen, 60 in Low Power Mode). Any thread
 int front_screen_max_fps(void);
 // The screen's native refresh rate before front_screen_match temporarily switched it to a lower fixed rate in fullscreen (front_mac.m; on iOS, same as front_screen_max_fps). Any thread

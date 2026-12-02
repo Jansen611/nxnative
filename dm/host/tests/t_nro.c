@@ -40,17 +40,28 @@ static void TestMk8PrototypeSceneTags(void) {
     strcpy(module.name, "main");
     strcpy(module.build_id, "00000000000000000000000000000000");
     install_fps_state(&module);
-    assert(!DmMk8PrototypeSceneTags(&tags));
-    strcpy(module.build_id, "158c0c7399aabd7bf83795c2ef3484c7");
+    assert(!DmGameSceneTags(&tags));
+#ifdef DM_GAME_SCENE_TAGS_BUILD
+    strcpy(module.build_id, DM_GAME_SCENE_TAGS_BUILD);
     module.scene_tags = 0;
     install_fps_state(&module);
-    assert(!DmMk8PrototypeSceneTags(&tags));
+    assert(!DmGameSceneTags(&tags));
     module.scene_tags = 1;
     install_fps_state(&module);
     __atomic_store_n((uint32_t *)(void *)(page + 0x20c), 0x400, __ATOMIC_RELEASE);
-    assert(DmMk8PrototypeSceneTags(&tags) && tags == 0x400);
-    assert(!DmMk8PrototypeSceneTags(NULL));
-    atomic_store(&g_mk8PrototypeState, NULL);
+    assert(DmGameSceneTags(&tags) && tags == 0x400);
+    module.scene_tags = 0;
+    install_fps_state(&module);
+    assert(!DmGameSceneTags(&tags));
+    module.scene_tags = 1;
+    install_fps_state(&module);
+    assert(DmGameSceneTags(&tags) && tags == 0x400);
+    strcpy(module.build_id, "00000000000000000000000000000000");
+    install_fps_state(&module);
+    assert(!DmGameSceneTags(&tags));
+#endif
+    assert(!DmGameSceneTags(NULL));
+    atomic_store(&g_sceneTagsState, NULL);
     atomic_store(&g_aspect_state, NULL);
     dm_fps_state = NULL;
 }

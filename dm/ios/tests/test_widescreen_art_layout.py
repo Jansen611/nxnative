@@ -19,25 +19,30 @@ class WidescreenArtworkLayout(unittest.TestCase):
 #include "DmWidescreenArtLayout.h"
 
 int main(void) {
-    DmWidescreenArtRects result = DmWidescreenArtLayout(CGRectMake(0, 0, 2340, 1080), CGRectMake(210, 0, 1920, 1080));
+    const double ARTWORK_ASPECT = 210.0 / 1080.0;
+    DmWidescreenArtRects result = DmWidescreenArtLayout(CGRectMake(0, 0, 2340, 1080), CGRectMake(210, 0, 1920, 1080), ARTWORK_ASPECT);
     assert(result.Visible);
     assert(result.LeftPanel.origin.x == 0 && result.LeftPanel.size.width == 210);
     assert(result.RightPanel.origin.x == 2130 && result.RightPanel.size.width == 210);
     assert(result.LeftImage.origin.x == 0 && result.LeftImage.size.width == 210);
-    result = DmWidescreenArtLayout(CGRectMake(0, 0, 2160, 1080), CGRectMake(120, 0, 1920, 1080));
+    result = DmWidescreenArtLayout(CGRectMake(0, 0, 2160, 1080), CGRectMake(120, 0, 1920, 1080), ARTWORK_ASPECT);
     assert(result.Visible);
     assert(result.LeftPanel.size.width == 120 && result.RightPanel.size.width == 120);
     assert(result.LeftImage.origin.x == -90 && result.RightImage.origin.x == 0);
-    result = DmWidescreenArtLayout(CGRectMake(0, 0, 2640, 1080), CGRectMake(360, 0, 1920, 1080));
+    result = DmWidescreenArtLayout(CGRectMake(0, 0, 2640, 1080), CGRectMake(360, 0, 1920, 1080), ARTWORK_ASPECT);
     assert(result.Visible);
     assert(result.LeftPanel.origin.x == 150 && result.LeftPanel.size.width == 210);
     assert(result.RightPanel.origin.x == 2280 && result.RightPanel.size.width == 210);
-    assert(!DmWidescreenArtLayout(CGRectMake(0, 0, 1920, 1080), CGRectMake(0, 0, 1920, 1080)).Visible);
-    assert(!DmWidescreenArtLayout(CGRectMake(0, 0, 1080, 1920), CGRectMake(0, 0, 1080, 607.5)).Visible);
-    assert(!DmWidescreenArtLayout(CGRectMake(0, 0, 2340, 1080), CGRectMake(0, 0, 2340, 1080)).Visible);
-    assert(!DmWidescreenArtLayout(CGRectMake(0, 0, 2340, 1080), CGRectMake(-1, 0, 1920, 1080)).Visible);
-    assert(!DmWidescreenArtLayout(CGRectMake(0, 0, 2340, 1080), CGRectMake(210, -1, 1920, 1080)).Visible);
-    assert(!DmWidescreenArtLayout(CGRectMake(0, 0, 2340, 1080), CGRectMake(NAN, 0, 1920, 1080)).Visible);
+    result = DmWidescreenArtLayout(CGRectMake(0, 0, 2640, 1080), CGRectMake(360, 0, 1920, 1080), 100.0 / 500.0);
+    assert(result.Visible && result.LeftImage.size.width == 216 && result.RightImage.size.width == 216);
+    assert(!DmWidescreenArtLayout(CGRectMake(0, 0, 1920, 1080), CGRectMake(0, 0, 1920, 1080), ARTWORK_ASPECT).Visible);
+    assert(!DmWidescreenArtLayout(CGRectMake(0, 0, 1080, 1920), CGRectMake(0, 0, 1080, 607.5), ARTWORK_ASPECT).Visible);
+    assert(!DmWidescreenArtLayout(CGRectMake(0, 0, 2340, 1080), CGRectMake(0, 0, 2340, 1080), ARTWORK_ASPECT).Visible);
+    assert(!DmWidescreenArtLayout(CGRectMake(0, 0, 2340, 1080), CGRectMake(-1, 0, 1920, 1080), ARTWORK_ASPECT).Visible);
+    assert(!DmWidescreenArtLayout(CGRectMake(0, 0, 2340, 1080), CGRectMake(210, -1, 1920, 1080), ARTWORK_ASPECT).Visible);
+    assert(!DmWidescreenArtLayout(CGRectMake(0, 0, 2340, 1080), CGRectMake(NAN, 0, 1920, 1080), ARTWORK_ASPECT).Visible);
+    assert(!DmWidescreenArtLayout(CGRectMake(0, 0, 2340, 1080), CGRectMake(210, 0, 1920, 1080), 0).Visible);
+    assert(!DmWidescreenArtLayout(CGRectMake(0, 0, 2340, 1080), CGRectMake(210, 0, 1920, 1080), NAN).Visible);
     return 0;
 }
 """

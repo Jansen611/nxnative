@@ -7,6 +7,7 @@ REPO = Path(__file__).resolve().parents[3]
 SCRIPT = (REPO / 'dm/ios/tools/build_ipa.sh').read_text()
 SIGNING = SCRIPT[SCRIPT.index('# The entitlements of an unsigned IPA'):SCRIPT.index('\nP=Payload/DmIOS.app\n')]
 PACKING = SCRIPT[SCRIPT.index('\nP=Payload/DmIOS.app\n'):]
+ARTWORK = SCRIPT[SCRIPT.index('\nif [ -f "$GD/widescreen_art.json" ]; then'):SCRIPT.index('\n# The shader libraries go into the archive')]
 PREAMBLE = 'set -u\nt() { :; }; die() { echo "$*" >&2; exit 1; }\ngp() { python3 "$PROFILE_TOOL" "$GAME" "$1"; }\n'
 
 

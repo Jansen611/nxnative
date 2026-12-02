@@ -577,12 +577,17 @@ static Class DuoHarnessInstallReservedRegionProbe(UIView *view) API_AVAILABLE(io
         [CONTEXT fillRect:CGRectMake(0, 0, 2, 2)];
     }];
     NSData *PNG = UIImagePNGRepresentation(IMAGE);
-    for (NSString *NAME in @[@"main-menu-left.png", @"main-menu-right.png", @"character-select-left.png", @"character-select-right.png"])
+    NSArray *NAMES = @[@"a.png", @"b.png", @"c.png", @"d.png"];
+    for (NSString *NAME in NAMES)
         XCTAssertTrue([PNG writeToURL:[DIRECTORY URLByAppendingPathComponent:NAME] atomically:YES]);
+    XCTAssertNil([DmWidescreenArt CreateWithDirectory:DIRECTORY.path]);
+    NSDictionary *MANIFEST = @{@"panels": NAMES, @"size": @[@210, @1080], @"background": @[@243, @243, @243]};
+    NSData *MANIFEST_DATA = [NSJSONSerialization dataWithJSONObject:MANIFEST options:0 error:nil];
+    XCTAssertTrue([MANIFEST_DATA writeToURL:[DIRECTORY URLByAppendingPathComponent:@"widescreen_art.json"] atomically:YES]);
     DmWidescreenArt *ART = [DmWidescreenArt CreateWithDirectory:DIRECTORY.path];
     XCTAssertNotNil(ART);
     ART.frame = CGRectMake(0, 0, 2340, 1080);
-    [ART SetArtwork:DmWidescreenArtworkMain pictureFrame:CGRectMake(210, 0, 1920, 1080)];
+    [ART SetArtwork:DmWidescreenArtworkFirst pictureFrame:CGRectMake(210, 0, 1920, 1080)];
     XCTAssertFalse(ART.hidden);
     XCTAssertFalse(ART.userInteractionEnabled);
     [ART SetPictureFrame:CGRectNull];
@@ -591,6 +596,15 @@ static Class DuoHarnessInstallReservedRegionProbe(UIView *view) API_AVAILABLE(io
     XCTAssertTrue(ART.hidden);
     [ART SetPictureFrame:CGRectMake(210, 0, 1920, 1080)];
     XCTAssertFalse(ART.hidden);
+    [ART SetArtwork:DmWidescreenArtworkSolid pictureFrame:CGRectMake(210, 0, 1920, 1080)];
+    UIView *LEFT_PANEL = ART.subviews.firstObject;
+    CGFloat RED = 0, GREEN = 0, BLUE = 0, ALPHA = 0;
+    XCTAssertTrue([LEFT_PANEL.backgroundColor getRed:&RED green:&GREEN blue:&BLUE alpha:&ALPHA]);
+    XCTAssertEqualWithAccuracy(RED, 243.0 / 255.0, 0.0001);
+    XCTAssertEqualWithAccuracy(GREEN, 243.0 / 255.0, 0.0001);
+    XCTAssertEqualWithAccuracy(BLUE, 243.0 / 255.0, 0.0001);
+    XCTAssertEqualWithAccuracy(ALPHA, 1, 0.0001);
+    XCTAssertTrue(LEFT_PANEL.subviews.firstObject.hidden);
     XCTAssertTrue([MANAGER removeItemAtURL:DIRECTORY error:nil]);
 }
 

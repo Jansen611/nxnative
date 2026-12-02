@@ -88,7 +88,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 | [Kirby's Dream Buffet](#kirbys-dream-buffet) | 0 | 0 | 1 | 0 | 0 | `game` |
 | [Luigi's Mansion 3](#luigis-mansion-3) | 0 | 0 | 3 | 0 | 1 | `game`, `build` → `engine` |
 | [Mario + Rabbids® Sparks of Hope](#mario--rabbids-sparks-of-hope) | 1 | 0 | 0 | 0 | 0 | `build` → `game` |
-| [Mario Kart 8 Deluxe](#mario-kart-8-deluxe) | 0 | 0 | 1 | 0 | 0 | `build` → unreviewed |
+| [Mario Kart 8 Deluxe](#mario-kart-8-deluxe) | 0 | 0 | 2 | 0 | 0 | `build` → unreviewed |
 | [Mario Kart World](#mario-kart-world) | 0 | 0 | 1 | 0 | 0 | `game` |
 | [METAL GEAR SOLID: Peace Walker - Master Collection Version (Game)](#metal-gear-solid-peace-walker---master-collection-version-game) | 0 | 0 | 3 | 0 | 0 | `game` |
 | [METAL GEAR SOLID: Peace Walker - Master Collection Version (Japan, Game)](#metal-gear-solid-peace-walker---master-collection-version-japan-game) | 0 | 0 | 3 | 0 | 0 | `game` |
@@ -449,9 +449,10 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 
 - **`build` → unreviewed**, rendering, unreviewed, judgement: Mario Kart 8 Deluxe 4.0.1 camera aspect (experimental). The render-layer update, its projection records and the projection vtable were read in this build's rewritten main; the stored aspect is the field the game's own projection calculator writes. No function-matched form yet, and the layer, viewport and scene eligibility rules that MK8-online reported are not ported, so the stub relies on the projection structure alone
 
-- **4.0.1 `main`** `158c0c73…` ([patches.py:96](../../dm/games/0100152000022000/patches.py#L96))
+- **4.0.1 `main`** `158c0c73…` ([patches.py:144](../../dm/games/0100152000022000/patches.py#L144))
   - stub `+0x3cc4e0`: experimental widescreen: a 16:9 projection takes or restores the host aspect (state +0x200) and acknowledges it (+0x204)
-  - launcher capabilities: CAMERA_ASPECT
+  - stub `+0x8bd7f8`: experimental widescreen: the UI manager's object list is sampled into the state page (+0x20c)
+  - launcher capabilities: CAMERA_ASPECT, SCENE_TAGS
 
 ### Mario Kart World
 

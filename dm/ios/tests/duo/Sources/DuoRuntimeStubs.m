@@ -106,7 +106,7 @@ void dm_haptics_apple_init(void) {}
 void dm_haptics_apple_controller(int player, GCController *controller) { (void)player; (void)controller; }
 void dm_game_aspect_drawable(double width, double height) { (void)width; (void)height; }
 // No game scene tags exist in the synthetic iOS layout harness.
-int DmMk8PrototypeSceneTags(uint32_t *tags) { (void)tags; return 0; }
+int DmGameSceneTags(uint32_t *tags) { (void)tags; return 0; }
 // No guest camera aspect exists in the synthetic iOS layout harness.
 float dm_game_aspect(void) { return 0; }
 void dm_haptics_apple_set_sink(int player, void (*sink)(const dm_haptic_state *state)) { (void)player; (void)sink; }

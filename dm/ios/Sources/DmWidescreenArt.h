@@ -3,9 +3,9 @@
 
 typedef NS_ENUM(NSInteger, DmWidescreenArtwork) {
     DmWidescreenArtworkNone,
-    DmWidescreenArtworkMain,
-    DmWidescreenArtworkBlue,
-    DmWidescreenArtworkLoading,
+    DmWidescreenArtworkFirst,
+    DmWidescreenArtworkSecond,
+    DmWidescreenArtworkSolid,
 };
 
 @interface DmWidescreenArt : UIView

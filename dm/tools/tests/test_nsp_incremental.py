@@ -87,6 +87,20 @@ class DeriveProfile(Base):
         self.assertNotIn('mem_used', [k for k, _ in game.Game(self.pdir).rows])
         self.assertFalse((self.pdir / 'shader_map.tsv').exists())
 
+    # A derived profile keeps its artwork and refreshes changed assets without losing split tables.
+    def test_artwork_files_are_copied_and_refreshed(self):
+        FILES = ('widescreen_art.json', 'widescreen_art_policy.h', 'first.png', 'second.png', 'third.png', 'fourth.png')
+        for NAME in FILES:
+            (self.src / NAME).write_bytes(NAME.encode())
+        nsp.derive_profile(game.Game(self.src), self.pdir, 'v65536', self.ex, ['main'], shader_only=True)
+        for NAME in FILES:
+            self.assertEqual((self.pdir / NAME).read_bytes(), (self.src / NAME).read_bytes())
+        self.later_stages()
+        (self.src / 'first.png').write_bytes(b'updated artwork')
+        nsp.derive_profile(game.Game(self.src), self.pdir, 'v65536', self.ex, ['main'], shader_only=True)
+        self.assertEqual((self.pdir / 'first.png').read_bytes(), b'updated artwork')
+        self.assert_kept()
+
     def test_cross_title_marker_uses_actual_regional_resources(self):
         import romfs_image
         for image in (False, True):

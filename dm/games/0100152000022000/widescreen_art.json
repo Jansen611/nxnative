@@ -1,0 +1,10 @@
+{
+  "panels": [
+    "main-menu-left.png",
+    "main-menu-right.png",
+    "character-select-left.png",
+    "character-select-right.png"
+  ],
+  "size": [210, 1080],
+  "background": [243, 243, 243]
+}

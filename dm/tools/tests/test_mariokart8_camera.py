@@ -33,25 +33,25 @@ class WidescreenStubs(unittest.TestCase):
                                   emit=WORDS.append, site=lambda *a: SITES.append(a),
                                   put=lambda *a: CUTS.append(a))
         PROFILE.STUBS[BUILD_ID](CONTEXT)
-        self.assertEqual(SITES, [(0x3CC4E0, 'e00314aa'), (PROFILE.SCENE_TAG_SITE, PROFILE.SCENE_TAG_ORIGINAL)])
+        self.assertEqual(SITES, [(0x3CC4E0, 'e00314aa'), (PROFILE._sceneTagSite, PROFILE._sceneTagOriginal)])
         self.assertEqual(PROFILE.CAPABILITIES[BUILD_ID], ('CAMERA_ASPECT', 'SCENE_TAGS'))
         self.assertEqual(CUTS[0][0], 0x3CC4E0)
-        self.assertEqual(CUTS[1][0], PROFILE.SCENE_TAG_SITE)
-        TAG_START = START + 4 * (1 + len(PROFILE.CAMERA_WORDS))
-        self.assertEqual(CUTS[1][1][0], 0x94000000 | ((TAG_START - PROFILE.SCENE_TAG_SITE) // 4))
+        self.assertEqual(CUTS[1][0], PROFILE._sceneTagSite)
+        TAG_START = START + 4 * (1 + len(PROFILE._cameraWords))
+        self.assertEqual(CUTS[1][1][0], 0x94000000 | ((TAG_START - PROFILE._sceneTagSite) // 4))
 
-        LABELS = {label: START + 4 * (1 + index) for index, (label, _, _) in enumerate(PROFILE.CAMERA_WORDS) if label}
-        for index, (_, _, branch) in enumerate(PROFILE.CAMERA_WORDS):
+        LABELS = {label: START + 4 * (1 + index) for index, (label, _, _) in enumerate(PROFILE._cameraWords) if label}
+        for index, (_, _, branch) in enumerate(PROFILE._cameraWords):
             if branch:
                 self.assertEqual(BranchTarget(WORDS[index + 1], START + (index + 1) * 4), LABELS[branch[2]])
         self.assertEqual(WORDS[2:8], [0x91083211, 0x88DFFE31, 0x12197A31, 0x7100223F, 0x1A9F0129, 0xD503201F])
 
-        TAG = WORDS[1 + len(PROFILE.CAMERA_WORDS):]
-        head, chain = len(PROFILE.SCENE_HEAD), len(PROFILE.SCENE_CHAIN)
+        TAG = WORDS[1 + len(PROFILE._cameraWords):]
+        head, chain = len(PROFILE._sceneHead), len(PROFILE._sceneChain)
         finish_at = head + 1 + chain
-        menu_at = finish_at + len(PROFILE.SCENE_FINISH)
-        self.assertEqual(len(TAG), menu_at + len(PROFILE.SCENE_MENU))
-        self.assertEqual(TAG[:head], list(PROFILE.SCENE_HEAD))
+        menu_at = finish_at + len(PROFILE._sceneFinish)
+        self.assertEqual(len(TAG), menu_at + len(PROFILE._sceneMenu))
+        self.assertEqual(TAG[:head], list(PROFILE._sceneHead))
         self.assertEqual(TAG[finish_at + 4:finish_at + 6], [0xB9800BE8, 0xD65F03C0])
         for index in (2, 4):
             self.assertEqual(BranchTarget(TAG[index], TAG_START + 4 * index), TAG_START + 4 * finish_at)

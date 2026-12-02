@@ -14,7 +14,7 @@
 #   CONTROL=<control.nacp> is the file whose languages the launcher's settings offer (the NSP script's languages_control; default: the packed game's control data as above);
 #   DM_METAL_CAPTURE=1 makes a development build that can write GPU frame captures (MetalCaptureEnabled in Info.plist, for the host's DM_GPU_CAPTURE switch);
 #   DM_PYTHON=<path> selects Python for build_ipa.sh and its helper tools (default: python3 on PATH; FONT_PY overrides it for make_shared_fonts.py);
-#   DM_WIDESCREEN_ART_DIR=<directory> optionally supplies four 210x1080 PNG side panels to bundle in dm/widescreen-art/
+#   DM_WIDESCREEN_ART_DIR=<directory> overrides the selected game profile's optional widescreen artwork directory
 #   DM_SHOW_FPS=1 turns the frame-rate counter on (DMShowFPS in Info.plist; DM_SHOW_FPS in the app's Documents/env.txt overrides it on the phone);
 #   DM_LANG=<language code> is the game language (DMLanguage in Info.plist, default en-US; DM_LANG in the app's Documents/env.txt overrides it on the phone);
 #   both are also the launcher's defaults (dm/launcher.json from dm/games/settings.py; the player's choice there wins over them, Documents/env.txt over the choice);
@@ -191,9 +191,14 @@ LD=$("${DM_PYTHON:-python3}" -c 'import json, sys; print(next((s["default"] for 
 if [ -n "$LD" ] && [ "$LD" != "$DM_LANG" ]; then t "game language: the game has no $DM_LANG; packing $LD, its first"; export DM_LANG=$LD; fi
 # Diagnostic build: DM_ENV_FILE=file → dm/env.txt in the bundle (main.m sets one environment variable per line at boot)
 if [ -n "${DM_ENV_FILE:-}" ]; then cp "$DM_ENV_FILE" Gen/dm/env.txt || die "copy DM_ENV_FILE"; t "env: $(grep -v '^#' "$DM_ENV_FILE" | tr '\n' ' ')"; fi
-if [ -n "${DM_WIDESCREEN_ART_DIR:-}" ]; then
-  "${DM_PYTHON:-python3}" tools/stage_widescreen_art.py "$DM_WIDESCREEN_ART_DIR" Gen/dm/widescreen-art || die "stage widescreen artwork"
+if [ -f "$GD/widescreen_art.json" ]; then
+  [ -f "$GD/widescreen_art_policy.h" ] || die "widescreen artwork: profile has a manifest but no policy"
+  "${DM_PYTHON:-python3}" tools/stage_widescreen_art.py --manifest "$GD/widescreen_art.json" "${DM_WIDESCREEN_ART_DIR:-$GD}" Gen/dm/widescreen-art || die "stage widescreen artwork"
   t "widescreen artwork: four panels bundled with the app"
+elif [ -f "$GD/widescreen_art_policy.h" ]; then
+  die "widescreen artwork: profile has a policy but no manifest"
+elif [ -n "${DM_WIDESCREEN_ART_DIR:-}" ]; then
+  t "widescreen artwork: this profile has no artwork manifest; not staged"
 fi
 # The shader libraries go into the archive as DmIOS.app/msl/<folder>, or an NVN game's as the file DmIOS.app/msl/<folder>.img (main.m sets DM_MSL_DIR to msl)
 if [ "$GFXAPI" = vulkan ]; then MSLDIR=vk; elif [ "$GFXAPI" = gl ]; then MSLDIR=gl; else MSLDIR=b-$V; fi
