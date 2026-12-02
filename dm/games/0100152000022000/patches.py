@@ -15,10 +15,10 @@ CAMERA_WORDS = (
     ('', 0xB9420209, None),            # ldr w9,[x16,#0x200]      requested aspect, 0 = off
     ('', 0x91083211, None),            # add x17,x16,#0x20c       scene tag bits
     ('', 0x88DFFE31, None),            # ldar w17,[x17]
-    ('', 0x7218023F, None),            # tst w17,#0x100           a second race view
-    ('', 0x1A9F0129, None),            # csel w9,w9,wzr,eq        keep only without one
-    ('', 0x721D023F, None),            # tst w17,#0x8             the Race object
-    ('', 0x1A9F1129, None),            # csel w9,w9,wzr,ne        keep only with it (pause too)
+    ('', 0x12197A31, None),            # bic w17,w17,#0x40        allow the pause bit
+    ('', 0x7100223F, None),            # cmp w17,#0x8             require Race and no other known tag
+    ('', 0x1A9F0129, None),            # csel w9,w9,wzr,eq        otherwise restore 16:9
+    ('', 0xD503201F, None),            # nop                      keep the existing stub layout
     ('', 0xB942060D, None),            # ldr w13,[x16,#0x204]     last acknowledged aspect
     ('', 0x2A0D0131, None),            # orr w17,w9,w13
     ('', None, ('cbz', 17, 'end')),    # nothing requested or previously applied

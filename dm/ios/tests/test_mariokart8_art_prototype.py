@@ -26,15 +26,17 @@ int main(void) {
     assert(DmMk8PrototypeSelect(&state, 1, 0x1000, 0, 7) == DM_MK8_PROTOTYPE_BLUE);
     assert(DmMk8PrototypeSelect(&state, 1, 0x1020, 0, 8) == DM_MK8_PROTOTYPE_BLUE);
     assert(DmMk8PrototypeSelect(&state, 1, 0, 0, 9) == DM_MK8_PROTOTYPE_LOADING);
-    assert(DmMk8PrototypeSelect(&state, 1, 0, 0, 24) == DM_MK8_PROTOTYPE_NONE);
-    assert(DmMk8PrototypeSelect(&state, 1, 0x1020, 0, 25) == DM_MK8_PROTOTYPE_BLUE);
-    assert(DmMk8PrototypeSelect(&state, 1, 0x8, 0, 26) == DM_MK8_PROTOTYPE_NONE);
-    assert(DmMk8PrototypeSelect(&state, 1, 0, 0, 27) == DM_MK8_PROTOTYPE_NONE);
-    assert(DmMk8PrototypeSelect(&state, 1, 0x1020, 0, 28) == DM_MK8_PROTOTYPE_BLUE);
-    assert(DmMk8PrototypeSelect(&state, 1, 0, 2.166f, 29) == DM_MK8_PROTOTYPE_NONE);
-    assert(DmMk8PrototypeSelect(&state, 1, 0, 0, 30) == DM_MK8_PROTOTYPE_NONE);
-    assert(DmMk8PrototypeSelect(&state, 1, 0x201 | 0x400, 0, 31) == DM_MK8_PROTOTYPE_NONE);
-    assert(DmMk8PrototypeSelect(&state, 1, 0x80000000u | 0x200, 0, 32) == DM_MK8_PROTOTYPE_NONE);
+    assert(DmMk8PrototypeSelect(&state, 1, 0, 0, 24) == DM_MK8_PROTOTYPE_LOADING);
+    assert(DmMk8PrototypeSelect(&state, 1, 0, 0, 38) == DM_MK8_PROTOTYPE_LOADING);
+    assert(DmMk8PrototypeSelect(&state, 1, 0, 0, 38.1) == DM_MK8_PROTOTYPE_NONE);
+    assert(DmMk8PrototypeSelect(&state, 1, 0x1020, 0, 40) == DM_MK8_PROTOTYPE_BLUE);
+    assert(DmMk8PrototypeSelect(&state, 1, 0x8, 0, 41) == DM_MK8_PROTOTYPE_NONE);
+    assert(DmMk8PrototypeSelect(&state, 1, 0, 0, 42) == DM_MK8_PROTOTYPE_NONE);
+    assert(DmMk8PrototypeSelect(&state, 1, 0x1020, 0, 43) == DM_MK8_PROTOTYPE_BLUE);
+    assert(DmMk8PrototypeSelect(&state, 1, 0, 2.166f, 44) == DM_MK8_PROTOTYPE_NONE);
+    assert(DmMk8PrototypeSelect(&state, 1, 0, 0, 45) == DM_MK8_PROTOTYPE_NONE);
+    assert(DmMk8PrototypeSelect(&state, 1, 0x201 | 0x400, 0, 46) == DM_MK8_PROTOTYPE_NONE);
+    assert(DmMk8PrototypeSelect(&state, 1, 0x80000000u | 0x200, 0, 47) == DM_MK8_PROTOTYPE_NONE);
     return 0;
 }
 """

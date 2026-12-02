@@ -44,7 +44,7 @@ class WidescreenStubs(unittest.TestCase):
         for index, (_, _, branch) in enumerate(PROFILE.CAMERA_WORDS):
             if branch:
                 self.assertEqual(BranchTarget(WORDS[index + 1], START + (index + 1) * 4), LABELS[branch[2]])
-        self.assertEqual(WORDS[2:8], [0x91083211, 0x88DFFE31, 0x7218023F, 0x1A9F0129, 0x721D023F, 0x1A9F1129])
+        self.assertEqual(WORDS[2:8], [0x91083211, 0x88DFFE31, 0x12197A31, 0x7100223F, 0x1A9F0129, 0xD503201F])
 
         TAG = WORDS[1 + len(PROFILE.CAMERA_WORDS):]
         head, chain = len(PROFILE.SCENE_HEAD), len(PROFILE.SCENE_CHAIN)

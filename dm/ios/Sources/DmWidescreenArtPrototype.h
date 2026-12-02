@@ -21,7 +21,7 @@ static inline DmMk8PrototypeArtwork DmMk8PrototypeSelect(DmMk8PrototypeState *st
     const uint32_t MAIN_TAGS = 0x201;
     const uint32_t BLUE_TAGS = 0x1c06;
     const uint32_t CONFIRMATION = 0x1020;
-    const double LOADING_LIMIT_SECONDS = 15.0;
+    const double LOADING_LIMIT_SECONDS = 30.0;
     if (!state) return DM_MK8_PROTOTYPE_NONE;
     if (!available || !(now >= 0) || aspect != 0) {
         state->ConfirmationSeen = 0;
